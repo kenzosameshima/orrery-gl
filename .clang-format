@@ -1,0 +1,10 @@
+BasedOnStyle: Google
+Language: Cpp
+IndentWidth: 2
+ContinuationIndentWidth: 4
+ColumnLimit: 120
+DerivePointerAlignment: false
+PointerAlignment: Left
+SortIncludes: CaseSensitive
+AllowShortFunctionsOnASingleLine: Inline
+NamespaceIndentation: None
