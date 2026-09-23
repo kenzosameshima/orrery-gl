@@ -25,17 +25,24 @@ CXXFLAGS    := $(BASE_FLAGS) $(PKG_FLAGS)
 
 # Directories
 SRC_DIR     := src
+TEST_DIR    := tests
 BUILD_DIR   := build
 BIN_DIR     := bin
 INCLUDE_DIR := include
 
 # Output executable
 TARGET      := $(BIN_DIR)/gravity-sim
+TEST_TARGET := $(BIN_DIR)/physics-tests
 
 # Source files (recursive, supports subdirectories)
 SOURCES     := $(shell find $(SRC_DIR) -name '*.cc')
 OBJECTS     := $(patsubst $(SRC_DIR)/%.cc,$(BUILD_DIR)/%.o,$(SOURCES))
 DEPENDS     := $(OBJECTS:.o=.d)
+PHYSICS_SOURCES := $(wildcard $(SRC_DIR)/physics/*.cc)
+TEST_SOURCES := $(TEST_DIR)/physics_tests.cc
+TEST_OBJECTS := $(patsubst $(TEST_DIR)/%.cc,$(BUILD_DIR)/$(TEST_DIR)/%.o,$(TEST_SOURCES)) \
+                $(patsubst $(SRC_DIR)/%.cc,$(BUILD_DIR)/%.o,$(PHYSICS_SOURCES))
+TEST_DEPENDS := $(TEST_OBJECTS:.o=.d)
 
 # Include paths
 INCLUDES    := -I$(INCLUDE_DIR)
@@ -47,7 +54,7 @@ LDFLAGS     := $(shell pkg-config --libs glfw3 glew) -lGL
 # Targets
 # ============================================================================
 
-.PHONY: all build clean run release debug help install
+.PHONY: all build clean run test release debug help install
 
 # Default target
 all: build
@@ -75,9 +82,9 @@ $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cc
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
-# Create build directories
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
+$(BUILD_DIR)/$(TEST_DIR)/%.o: $(TEST_DIR)/%.cc
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
@@ -85,6 +92,13 @@ $(BIN_DIR):
 # Run the executable
 run: build
 	./$(TARGET)
+
+# Run physics tests
+test: $(TEST_TARGET)
+	./$(TEST_TARGET)
+
+$(TEST_TARGET): $(TEST_OBJECTS) | $(BIN_DIR)
+	$(CXX) -o $@ $^
 
 # Clean build artifacts
 clean:
@@ -99,6 +113,7 @@ help:
 	@echo "  make build       - Build the project (default)"
 	@echo "  make debug       - Build with debugging symbols"
 	@echo "  make release     - Build with optimizations"
+	@echo "  make test        - Build and run physics tests"
 	@echo "  make run         - Build and run the executable"
 	@echo "  make clean       - Remove build artifacts"
 	@echo "  make install     - Install to /usr/local/bin/"
@@ -124,4 +139,4 @@ install: release
 # ============================================================================
 # Include auto-generated dependencies
 # ============================================================================
--include $(DEPENDS)
+-include $(DEPENDS) $(TEST_DEPENDS)

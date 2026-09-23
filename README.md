@@ -10,25 +10,23 @@ A high-performance 3D N-body gravitational physics simulation with real-time GPU
 This project implements a real-time gravitational N-body simulation featuring:
 
 - **Advanced Physics Simulation**
-  - N-body gravitational dynamics with two solver modes:
-    - **Pairwise (Direct)**: O(n²) exact computation for few-body systems
-    - **Barnes-Hut**: O(n log n) approximate solver using octree spatial decomposition
-  - Velocity Verlet integration for energy conservation
-  - Adaptive timestep control for numerical stability
+  - Direct pairwise N-body gravitational dynamics tuned for the planned
+    31-body Solar System scope
+  - Leapfrog (kick-drift-kick) integration for energy conservation
+  - Fixed timestep control for reproducible orbital evolution
   - Gravitational softening to prevent singularities
   - Inelastic collision handling
 
 - **Real-time Rendering**
   - GPU-accelerated instanced rendering (1 draw call for all bodies)
   - Orbital trail visualization with age-based transparency
-  - Ray-traced infinite background grid with gravitational lensing
+  - Background grid with gravitational distortion
   - Configurable camera tracking and free-look modes
 
 - **Interactive Controls**
-  - Solver mode switching on-the-fly
   - Conservation monitoring (energy & momentum tracking)
-  - Adaptive timestep toggling
-   - Pause/resume and VSync toggling
+  - Fixed timestep reporting
+  - Pause/resume and VSync toggling
 
 ## Requirements
 
@@ -64,6 +62,9 @@ make release
 # Build and run
 make run
 
+# Build and run physics tests
+make test
+
 # Install to /usr/local/bin/
 make install
 
@@ -77,6 +78,9 @@ make -j
 # Configure and build
 cmake -B build
 cmake --build build --parallel
+
+# Run tests
+ctest --test-dir build --output-on-failure
 
 # Run
 ./build/bin/gravity-sim
@@ -107,11 +111,9 @@ cmake --install build
 | **Scroll** | Zoom in/out (fast camera movement) |
 | **K** | Pause/Resume simulation |
 | **T** | Toggle orbital trails |
-| **N** | Toggle adaptive timestep |
+| **N** | Print fixed timestep configuration |
 | **M** | Toggle conservation monitoring (prints every 100 frames) |
 | **F** | Cycle camera focus (free → body 0 → body 1 → ... → free) |
-| **B** | Toggle solver (Pairwise ↔ Barnes-Hut) |
-| **[ / ]** | Decrease/increase Barnes-Hut theta parameter |
 | **V** | Toggle VSync |
 | **Q** | Quit |
 
@@ -121,22 +123,17 @@ cmake --install build
 gravity-sim/
 ├── src/
 │   ├── main.cc              # Main application entry point
-│   ├── physics/             # Physics engine implementations
-│   ├── render/              # Rendering pipeline
-│   ├── app/                 # Application state and control flow
-│   ├── core/                # Core utilities and abstractions
-│   └── simulation/          # Simulation management
-├── include/                 # Header files (matching src structure)
-├── shaders/                 # GLSL shader sources
-├── assets/                  # Game assets (if any)
+│   └── physics/             # Extracted physics implementation
+├── include/
+│   └── physics/             # Extracted physics interfaces and constants
 ├── Makefile                 # Build configuration (Makefile)
 ├── CMakeLists.txt           # Build configuration (CMake)
 ├── .gitignore               # Git ignore patterns
 └── README.md                # This file
 ```
 
-Note: the current stable implementation is concentrated in `src/main.cc`.
-The subdirectories under `src/` and `include/` are scaffolding for ongoing modularization.
+Physics is split into `Body`, `PhysicsConfig`, and `PhysicsEngine`.
+Rendering, input, camera, and window orchestration are still centralized in `src/main.cc`.
 
 ## Architecture
 
@@ -163,8 +160,7 @@ The codebase is organized into six major components:
 
 5. **PhysicsEngine**
    - Main simulation orchestrator
-   - Pairwise and Barnes-Hut acceleration computation
-   - Octree construction and traversal
+   - Direct pairwise acceleration computation
    - Collision detection and response
    - Energy/momentum conservation analysis
 
@@ -176,34 +172,27 @@ The codebase is organized into six major components:
 
 ## Physics Notes
 
-### Velocity Verlet Integration
-The simulator uses Velocity Verlet integration for stability:
+### Leapfrog Integration
+The simulator uses fixed-step kick-drift-kick leapfrog integration:
 ```
-x(t+dt) = x(t) + v(t)·dt + ½a(t)·dt²
+v(t+dt/2) = v(t) + ½a(t)·dt
+x(t+dt) = x(t) + v(t+dt/2)·dt
 a(t+dt) = computed from new positions
-v(t+dt) = v(t) + ½[a(t) + a(t+dt)]·dt
+v(t+dt) = v(t+dt/2) + ½a(t+dt)·dt
 ```
 
-### Barnes-Hut Algorithm
-The O(n log n) solver approximates distant groups of bodies:
-- Builds octree spatial decomposition
-- If (s/d < θ), treats node as point mass
-- θ parameter controls accuracy/performance tradeoff
-
-### Adaptive Timestep
-Automatically adjusts timestep based on:
-- Maximum acceleration (prevents integration errors)
-- Orbital period estimation (maintains orbit accuracy)
+### Fixed Timestep
+Physics time is accumulated and advanced in fixed-size simulation steps for
+reproducible orbital evolution across variable render frame times.
 
 ## Performance Characteristics
 
-- **Pairwise Solver**: O(n²) — suitable for ~100 bodies
-- **Barnes-Hut Solver**: O(n log n) — scales to 1000+ bodies
+- **Pairwise Solver**: O(n²) — suitable for the planned 31 celestial bodies
 - **Rendering**: Single draw call (GPU instancing) — O(n) constant cost
 
 ## Known Limitations
 
-- Most implementation is currently centralized in `src/main.cc`
+- Rendering, input, camera, and window orchestration are still centralized in `src/main.cc`
 - Rendering path uses single-precision floats (GLSL/OpenGL pipeline)
 - Collision response is simplified (velocity damping, not full rigid body dynamics)
 - No persistence (simulations are not saved between sessions)
@@ -214,7 +203,7 @@ Automatically adjusts timestep based on:
 - [ ] Multiple body types with different rendering styles
 - [ ] Advanced collision physics (angular momentum, deformation)
 - [ ] Extended precision (double) for long-term stability
-- [ ] Hierarchical space partitioning optimization
+- [ ] Hierarchical space partitioning optimization if the simulation scope grows
 - [ ] GPU-accelerated physics compute shaders
 
 ## Compiler Warnings
@@ -244,7 +233,6 @@ Contributions are welcome! Please:
 - **Inspiration**: [kavan](https://www.youtube.com/@kevkev-70)
 - **Physics**: Borrowed algorithms from classic N-body simulation literature
 - **Rendering**: OpenGL + GLFW + GLEW + GLM ecosystem
-- **Inspiration**: Barnes & Hut (1986) octree algorithm paper
 
 ---
 

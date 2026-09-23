@@ -1,0 +1,28 @@
+#ifndef GRAVITY_SIM_INCLUDE_RENDER_RENDER_TRANSFORM_H_
+#define GRAVITY_SIM_INCLUDE_RENDER_RENDER_TRANSFORM_H_
+
+#include <glm/glm.hpp>
+
+#include "physics/physics_config.h"
+
+struct RenderTransform {
+  double render_units_per_meter = physics_config::kRenderUnitsPerMeter;
+
+  [[nodiscard]] glm::vec3 PositionRelativeToCamera(
+      const glm::dvec3& position_m,
+      const glm::dvec3& camera_position_m) const {
+    return glm::vec3((position_m - camera_position_m) *
+                     render_units_per_meter);
+  }
+
+  [[nodiscard]] glm::dvec3 RenderToPhysicsOffset(
+      const glm::vec3& render_offset) const {
+    return glm::dvec3(render_offset) / render_units_per_meter;
+  }
+
+  [[nodiscard]] float Length(double meters) const {
+    return static_cast<float>(meters * render_units_per_meter);
+  }
+};
+
+#endif  // GRAVITY_SIM_INCLUDE_RENDER_RENDER_TRANSFORM_H_

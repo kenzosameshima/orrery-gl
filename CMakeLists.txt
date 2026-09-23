@@ -20,6 +20,15 @@ file(GLOB_RECURSE HEADERS
   "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
 )
 
+set(PHYSICS_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/body.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/collisions.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/conservation.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/integration.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/pairwise_solver.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/physics_engine.cc"
+)
+
 # Create executable
 add_executable(gravity_sim ${SOURCES} ${HEADERS})
 
@@ -73,6 +82,48 @@ set_target_properties(gravity_sim PROPERTIES
 )
 
 # ============================================================================
+# Tests
+# ============================================================================
+
+enable_testing()
+
+add_executable(physics_tests
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/physics_tests.cc"
+  ${PHYSICS_SOURCES}
+)
+
+target_include_directories(physics_tests
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+if(MSVC)
+  target_compile_options(physics_tests PRIVATE
+    /W4 /permissive-
+    /w14242 /w14254 /w14263 /w14265 /w14287 /we4289
+    /w14296 /w14311 /w14545 /w14546 /w14547 /w14549
+    /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928
+  )
+else()
+  target_compile_options(physics_tests PRIVATE
+    -std=c++20
+    -Wall -Wextra -Wpedantic
+    -Wconversion -Wsign-conversion
+    -Wshadow -Wformat=2 -Wcast-align
+    -Wmissing-declarations -Wold-style-cast
+    -Woverloaded-virtual -Wnon-virtual-dtor
+    -Wstrict-null-sentinel -Wstrict-overflow=2
+    -Wundef -Werror
+  )
+endif()
+
+set_target_properties(physics_tests PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
+add_test(NAME physics_tests COMMAND physics_tests)
+
+# ============================================================================
 # Install configuration (optional)
 # ============================================================================
 
@@ -90,6 +141,7 @@ message(STATUS "")
 message(STATUS "Build with:")
 message(STATUS "  cmake -B build")
 message(STATUS "  cmake --build build --parallel")
+message(STATUS "  ctest --test-dir build --output-on-failure")
 message(STATUS "")
 message(STATUS "Or use the Makefile for convenience:")
 message(STATUS "  make -j")
