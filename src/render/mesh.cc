@@ -128,6 +128,27 @@ std::vector<float> CreateGridVertices(
     }
   }
 
+  // Schwarzschild radius only depends on body mass, not on the vertex being
+  // evaluated -- precompute it once per body instead of once per
+  // (vertex, body) pair, and filter out initializing bodies up front so the
+  // hot loop below doesn't re-check that flag for every vertex either.
+  struct GravityWell {
+    glm::dvec3 position_m;
+    double schwarzschild_radius_m;
+  };
+  std::vector<GravityWell> wells;
+  wells.reserve(bodies.size());
+  for (const Body& body : bodies) {
+    if (body.initializing) {
+      continue;
+    }
+    wells.push_back(
+        {body.position, (2.0 * physics_config::kGravitationalConstant *
+                         body.mass) /
+                            (physics_config::kSpeedOfLightMps *
+                             physics_config::kSpeedOfLightMps)});
+  }
+
   for (size_t i = 0; i < vertices.size(); i += 3) {
     const glm::vec3 render_vertex(vertices[i], vertices[i + 1],
                                   vertices[i + 2]);
@@ -136,18 +157,10 @@ std::vector<float> CreateGridVertices(
         render_transform.RenderToPhysicsOffset(render_vertex);
     double total_displacement_m = 0.0;
 
-    for (const Body& body : bodies) {
-      if (body.initializing) {
-        continue;
-      }
-      const glm::dvec3 to_object = body.position - vertex_position_m;
+    for (const GravityWell& well : wells) {
+      const glm::dvec3 to_object = well.position_m - vertex_position_m;
       const double distance = glm::length(to_object);
-
-      const double schwarzschild_radius =
-          (2.0 * physics_config::kGravitationalConstant * body.mass) /
-          (physics_config::kSpeedOfLightMps *
-           physics_config::kSpeedOfLightMps);
-      if (distance <= schwarzschild_radius) {
+      if (distance <= well.schwarzschild_radius_m) {
         continue;
       }
 
@@ -155,8 +168,8 @@ std::vector<float> CreateGridVertices(
       // deep dip near the body (bulge -> 0 as distance -> schwarzschild
       // radius) that flattens out further away.
       const double z =
-          2.0 * std::sqrt(schwarzschild_radius *
-                          (distance - schwarzschild_radius));
+          2.0 * std::sqrt(well.schwarzschild_radius_m *
+                          (distance - well.schwarzschild_radius_m));
       total_displacement_m += z;
     }
 

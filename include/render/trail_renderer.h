@@ -3,6 +3,7 @@
 
 #include <vector>
 
+#include <GL/glew.h>
 #include <glm/glm.hpp>
 
 #include "physics/body.h"
@@ -27,6 +28,8 @@ class TrailRenderer {
   VBO color_vbo_;
   std::vector<float> trail_positions_data_;
   std::vector<float> trail_colors_data_;
+  std::vector<GLint> draw_firsts_;
+  std::vector<GLsizei> draw_counts_;
 };
 
 #endif  // GRAVITY_SIM_INCLUDE_RENDER_TRAIL_RENDERER_H_
