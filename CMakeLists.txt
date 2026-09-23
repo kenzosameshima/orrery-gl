@@ -20,13 +20,18 @@ file(GLOB_RECURSE HEADERS
   "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
 )
 
-set(PHYSICS_SOURCES
+# Sources needed by physics_tests: physics itself, plus the other pure
+# (non-GL) computational modules that are also unit-tested -- grid mesh
+# generation and orbital mechanics.
+set(TEST_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/body.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/collisions.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/conservation.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/integration.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/pairwise_solver.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/physics_engine.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/simulation/orbital_elements.cc"
 )
 
 # Create executable
@@ -89,7 +94,7 @@ enable_testing()
 
 add_executable(physics_tests
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/physics_tests.cc"
-  ${PHYSICS_SOURCES}
+  ${TEST_SOURCES}
 )
 
 target_include_directories(physics_tests

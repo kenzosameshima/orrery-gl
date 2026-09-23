@@ -7,10 +7,14 @@
 #include <vector>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
 
 #include "physics/body.h"
 #include "physics/physics_config.h"
 #include "physics/physics_engine.h"
+#include "render/mesh.h"
+#include "render/render_transform.h"
+#include "simulation/orbital_elements.h"
 
 namespace {
 
@@ -185,6 +189,175 @@ void TestFixedTimestepQuantizesFrameDelta() {
       "fixed timestep should advance by whole physics quanta at 60 FPS");
 }
 
+void TestDegreesToRadiansConversion() {
+  RequireNearRelative(orbital_elements::DegreesToRadians(180.0),
+                      glm::pi<double>(), 1e-14,
+                      "180 degrees should be pi radians");
+  RequireNearRelative(orbital_elements::DegreesToRadians(360.0),
+                      2.0 * glm::pi<double>(), 1e-14,
+                      "360 degrees should be 2*pi radians");
+}
+
+void TestNormalizeRadiansWrapsToPositiveRange() {
+  const double normalized =
+      orbital_elements::NormalizeRadians(-glm::pi<double>() / 2.0);
+  Require(normalized >= 0.0 && normalized < 2.0 * glm::pi<double>(),
+          "normalized angle should land in [0, 2*pi)");
+  RequireNearRelative(normalized, 1.5 * glm::pi<double>(), 1e-12,
+                      "-pi/2 should normalize to 3*pi/2");
+}
+
+void TestSolveEccentricAnomalySatisfiesKeplersEquation() {
+  const double mean_anomalies[] = {0.0, 0.3, 1.5, 3.0, 5.5};
+  const double eccentricities[] = {0.0, 0.2, 0.5, 0.9};
+
+  for (double mean_anomaly : mean_anomalies) {
+    for (double eccentricity : eccentricities) {
+      const double eccentric_anomaly =
+          orbital_elements::SolveEccentricAnomaly(mean_anomaly, eccentricity);
+      const double residual =
+          eccentric_anomaly - eccentricity * std::sin(eccentric_anomaly) -
+          mean_anomaly;
+      Require(std::abs(residual) < 1e-10,
+              "solved eccentric anomaly should satisfy Kepler's equation");
+    }
+  }
+}
+
+void TestRotatePerifocalToSimulationWithZeroAnglesMapsXYtoXZ() {
+  const orbital_elements::Elements elements{
+      1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  const glm::dvec3 rotated = orbital_elements::RotatePerifocalToSimulation(
+      glm::dvec3(1.0, 2.0, 0.0), elements);
+  RequireNearRelative(rotated.x, 1.0, 1e-14, "rotated.x");
+  RequireNearRelative(rotated.y, 0.0, 1e-14, "rotated.y");
+  RequireNearRelative(rotated.z, 2.0, 1e-14, "rotated.z");
+}
+
+void TestStateFromElementsCircularOrbitMatchesVisViva() {
+  constexpr double kSemiMajorAxisMeters = kEarthOrbitMeters;
+  const orbital_elements::Elements elements{
+      kSemiMajorAxisMeters, 0.0, 0.0, 0.0, 0.0, 0.7};
+
+  const orbital_elements::State state = orbital_elements::StateFromElements(
+      elements, 0.0, kSunMass);
+
+  const double mu = physics_config::kEffectiveGravitationalConstant * kSunMass;
+  const double expected_speed = std::sqrt(mu / kSemiMajorAxisMeters);
+
+  RequireNearRelative(glm::length(state.position_m), kSemiMajorAxisMeters,
+                      1e-9, "circular orbit radius should equal semi-major axis");
+  RequireNearRelative(glm::length(state.velocity_mps), expected_speed, 1e-9,
+                      "circular orbit speed should match vis-viva");
+  Require(std::abs(glm::dot(state.position_m, state.velocity_mps)) <
+              1e-6 * kSemiMajorAxisMeters * expected_speed,
+          "circular orbit velocity should be perpendicular to position");
+}
+
+void TestStateFromElementsPeriapsisDistance() {
+  constexpr double kSemiMajorAxisMeters = kEarthOrbitMeters;
+  constexpr double kEccentricity = 0.3;
+  const orbital_elements::Elements elements{
+      kSemiMajorAxisMeters, kEccentricity, 0.0, 0.0, 0.0, 0.0};
+
+  const orbital_elements::State state = orbital_elements::StateFromElements(
+      elements, 0.0, kSunMass);
+
+  const double expected_periapsis =
+      kSemiMajorAxisMeters * (1.0 - kEccentricity);
+  RequireNearRelative(glm::length(state.position_m), expected_periapsis,
+                      1e-9,
+                      "zero mean anomaly should place the body at periapsis");
+}
+
+void TestGenerateUnitSphereMeshInvalidInputReturnsEmpty() {
+  Require(GenerateUnitSphereMesh(0, 8).empty(),
+          "zero stacks should produce no vertices");
+  Require(GenerateUnitSphereMesh(8, 0).empty(),
+          "zero sectors should produce no vertices");
+}
+
+void TestGenerateUnitSphereMeshVerticesLieOnUnitSphere() {
+  const std::vector<float> vertices = GenerateUnitSphereMesh(6, 8);
+  Require(!vertices.empty(), "sphere mesh should be non-empty");
+  Require(vertices.size() % 3 == 0,
+          "sphere vertex data should be a whole number of (x, y, z) triples");
+
+  for (size_t i = 0; i < vertices.size(); i += 3) {
+    const double length = std::sqrt(
+        static_cast<double>(vertices[i]) * vertices[i] +
+        static_cast<double>(vertices[i + 1]) * vertices[i + 1] +
+        static_cast<double>(vertices[i + 2]) * vertices[i + 2]);
+    RequireNearRelative(length, 1.0, 1e-5,
+                        "every sphere mesh vertex should lie on the unit sphere");
+  }
+}
+
+void TestCreateGridVerticesInvalidDivisionsReturnsEmpty() {
+  const std::vector<Body> bodies;
+  const RenderTransform render_transform;
+  Require(CreateGridVertices(100.0f, 0, bodies, glm::dvec3(0.0),
+                             render_transform)
+              .empty(),
+          "zero divisions should produce no grid vertices");
+}
+
+void TestCreateGridVerticesVertexCountMatchesDivisions() {
+  const std::vector<Body> bodies;
+  const RenderTransform render_transform;
+  constexpr int kDivisions = 4;
+  const std::vector<float> vertices = CreateGridVertices(
+      100.0f, kDivisions, bodies, glm::dvec3(0.0), render_transform);
+
+  const size_t expected_floats =
+      12U * (static_cast<size_t>(kDivisions) + 1U) *
+      static_cast<size_t>(kDivisions);
+  Require(vertices.size() == expected_floats,
+          "grid vertex count should match the two axis-aligned line grids");
+}
+
+void TestCreateGridVerticesFlatWithoutBodies() {
+  const std::vector<Body> bodies;
+  const RenderTransform render_transform;
+  const std::vector<float> vertices =
+      CreateGridVertices(100.0f, 4, bodies, glm::dvec3(0.0), render_transform);
+
+  Require(!vertices.empty(), "grid should have vertices to check");
+  for (size_t i = 1; i < vertices.size(); i += 3) {
+    RequireNearRelative(vertices[i], 0.0, 1e-6,
+                        "grid should be perfectly flat with no bodies nearby");
+  }
+}
+
+void TestCreateGridVerticesWarpsWithMassiveBody() {
+  std::vector<Body> bodies;
+  bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), kSunMass, 1408.0);
+  const RenderTransform render_transform;
+  const std::vector<float> flat_vertices = CreateGridVertices(
+      100.0f, 4, {}, glm::dvec3(0.0), render_transform);
+  const std::vector<float> warped_vertices = CreateGridVertices(
+      100.0f, 4, bodies, glm::dvec3(0.0), render_transform);
+
+  Require(flat_vertices.size() == warped_vertices.size(),
+          "adding a body should not change the grid vertex count");
+
+  bool found_difference = false;
+  for (size_t i = 1; i < warped_vertices.size(); i += 3) {
+    if (std::abs(warped_vertices[i] - flat_vertices[i]) > 1e-6) {
+      found_difference = true;
+      break;
+    }
+  }
+  Require(found_difference,
+          "a massive nearby body should visibly displace the grid");
+
+  for (float value : warped_vertices) {
+    Require(std::isfinite(value),
+            "grid distortion should never produce NaN/Inf, even near the "
+            "Schwarzschild radius");
+  }
+}
+
 void RunTest(const char* name, void (*test)()) {
   test();
   std::cout << "[PASS] " << name << '\n';
@@ -199,6 +372,29 @@ int main() {
     RunTest("collision merge conserves momentum",
             TestCollisionMergesBodiesAndConservesMomentum);
     RunTest("fixed timestep quantization", TestFixedTimestepQuantizesFrameDelta);
+    RunTest("degrees to radians conversion", TestDegreesToRadiansConversion);
+    RunTest("normalize radians wraps to positive range",
+            TestNormalizeRadiansWrapsToPositiveRange);
+    RunTest("eccentric anomaly satisfies Kepler's equation",
+            TestSolveEccentricAnomalySatisfiesKeplersEquation);
+    RunTest("perifocal rotation with zero angles maps XY to XZ",
+            TestRotatePerifocalToSimulationWithZeroAnglesMapsXYtoXZ);
+    RunTest("circular orbit state matches vis-viva",
+            TestStateFromElementsCircularOrbitMatchesVisViva);
+    RunTest("eccentric orbit state matches periapsis distance",
+            TestStateFromElementsPeriapsisDistance);
+    RunTest("unit sphere mesh rejects invalid input",
+            TestGenerateUnitSphereMeshInvalidInputReturnsEmpty);
+    RunTest("unit sphere mesh vertices lie on unit sphere",
+            TestGenerateUnitSphereMeshVerticesLieOnUnitSphere);
+    RunTest("grid vertices reject invalid divisions",
+            TestCreateGridVerticesInvalidDivisionsReturnsEmpty);
+    RunTest("grid vertex count matches divisions",
+            TestCreateGridVerticesVertexCountMatchesDivisions);
+    RunTest("grid is flat without bodies",
+            TestCreateGridVerticesFlatWithoutBodies);
+    RunTest("grid warps near a massive body",
+            TestCreateGridVerticesWarpsWithMassiveBody);
   } catch (const std::exception& error) {
     std::cerr << "[FAIL] " << error.what() << '\n';
     return 1;
