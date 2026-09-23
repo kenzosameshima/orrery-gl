@@ -122,18 +122,22 @@ cmake --install build
 ```
 gravity-sim/
 ├── src/
-│   ├── main.cc              # Main application entry point
-│   └── physics/             # Extracted physics implementation
-├── include/
-│   └── physics/             # Extracted physics interfaces and constants
-├── Makefile                 # Build configuration (Makefile)
-├── CMakeLists.txt           # Build configuration (CMake)
-├── .gitignore               # Git ignore patterns
-└── README.md                # This file
+│   ├── main.cc               # Application entry point
+│   ├── app/                  # Window, input, camera, main loop
+│   ├── physics/               # Body, PhysicsEngine, integration, collisions
+│   ├── render/                 # RAII GL wrappers, mesh generation, renderers
+│   └── simulation/             # Solar system preset, orbital mechanics
+├── include/                    # Mirrors src/, one header per module
+├── tests/                      # physics_tests unit tests (ctest)
+├── Makefile                    # Build configuration (Makefile)
+├── CMakeLists.txt              # Build configuration (CMake)
+├── .gitignore                  # Git ignore patterns
+└── README.md                   # This file
 ```
 
-Physics is split into `Body`, `PhysicsConfig`, and `PhysicsEngine`.
-Rendering, input, camera, and window orchestration are still centralized in `src/main.cc`.
+Physics, rendering, and application/input handling each live in their own
+module under `src/`/`include/` (see Architecture below); `src/main.cc` is
+just the entry point that calls into `app/`.
 
 ## Architecture
 
@@ -192,9 +196,10 @@ reproducible orbital evolution across variable render frame times.
 
 ## Known Limitations
 
-- Rendering, input, camera, and window orchestration are still centralized in `src/main.cc`
 - Rendering path uses single-precision floats (GLSL/OpenGL pipeline)
-- Collision response is simplified (velocity damping, not full rigid body dynamics)
+- Collision response is a perfectly inelastic merge (mass/momentum-weighted
+  averaging), not full rigid-body dynamics (no restitution, fragmentation,
+  or angular momentum)
 - No persistence (simulations are not saved between sessions)
 
 ## Future Improvements
@@ -225,8 +230,9 @@ Contributions are welcome! Please:
 
 - Check the controls table above
 - Review the architecture section above
-- Examine shader sources in `shaders/`
-- See inline comments in `src/main.cc` for detailed explanations
+- Examine shader sources in `src/render/shader_program.cc` (inline GLSL)
+- See inline comments throughout `src/` and `include/` for implementation
+  details
 
 ## Credits
 
