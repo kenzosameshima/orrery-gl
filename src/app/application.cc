@@ -43,7 +43,6 @@ int RunApplication() {
 
   glfwSetCursorPosCallback(window, MouseMoveCallback);
   glfwSetScrollCallback(window, ScrollCallback);
-  glfwSetKeyCallback(window, KeyCallback);
   glfwSetFramebufferSizeCallback(window, OnFramebufferResize);
   glfwSetWindowFocusCallback(window, WindowFocusCallback);
   glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);

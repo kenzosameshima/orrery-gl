@@ -31,8 +31,6 @@ Body PhysicsEngine::MergeBodies(const Body& first, const Body& second) {
       (first.acceleration * first.mass + second.acceleration * second.mass) /
       combined_mass;
   merged.initializing = first.initializing && second.initializing;
-  merged.launched = first.launched || second.launched;
-  merged.target = first.target || second.target;
   merged.visual_radius_scale =
       std::max(first.visual_radius_scale, second.visual_radius_scale);
   merged.minimum_render_radius =

@@ -17,8 +17,6 @@ struct Body {
   bool radius_from_density = true;
 
   bool initializing = false;
-  bool launched = false;
-  bool target = false;
 
   Body(glm::dvec3 initial_position,
        glm::dvec3 initial_velocity,

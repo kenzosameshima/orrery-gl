@@ -18,16 +18,11 @@ inline constexpr double kRenderUnitsPerMeter =
 inline constexpr double kRadiusVisualScale = 20.0;
 inline constexpr double kMinimumRenderRadius = 0.15;
 
-// Interactive body creation.
-inline constexpr double kMassGrowthPerSecond = 1.0;
-
 // Time integration parameters.
 inline constexpr double kPhysicsTimeScale = 86400.0;
 inline constexpr double kMaxDeltaTime = 0.1;
 inline constexpr double kFixedPhysicsStepSeconds = 120.0;
 inline constexpr int kMaxFixedPhysicsStepsPerFrame = 2048;
-inline constexpr double kAdaptiveTimestepSafety = 0.1;
-inline constexpr double kOrbitalPeriodDtFraction = 0.02;
 
 // Numerical stability.
 inline constexpr double kGravitationalSoftening = 1.0;

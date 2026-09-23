@@ -304,47 +304,6 @@ void UpdateCameraView(AppState& state) {
                      glm::value_ptr(view));
 }
 
-void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods) {
-  (void)scancode;
-  AppState* state = static_cast<AppState*>(glfwGetWindowUserPointer(window));
-  if (state == nullptr) {
-    return;
-  }
-
-  if (state->simulation.bodies.empty() ||
-      !state->simulation.bodies.back().initializing) {
-    return;
-  }
-
-  if (!(action == GLFW_PRESS || action == GLFW_REPEAT)) {
-    return;
-  }
-
-  const bool shift_pressed = (mods & GLFW_MOD_SHIFT) != 0;
-  Body& body = state->simulation.bodies.back();
-
-  if (key == GLFW_KEY_UP) {
-    if (shift_pressed) {
-      body.position.y += camera_config::kObjectPlacementStepMeters;
-    } else {
-      body.position.z += camera_config::kObjectPlacementStepMeters;
-    }
-  }
-  if (key == GLFW_KEY_DOWN) {
-    if (shift_pressed) {
-      body.position.y -= camera_config::kObjectPlacementStepMeters;
-    } else {
-      body.position.z -= camera_config::kObjectPlacementStepMeters;
-    }
-  }
-  if (key == GLFW_KEY_RIGHT) {
-    body.position.x += camera_config::kObjectPlacementStepMeters;
-  }
-  if (key == GLFW_KEY_LEFT) {
-    body.position.x -= camera_config::kObjectPlacementStepMeters;
-  }
-}
-
 void MouseMoveCallback(GLFWwindow* window, double xpos, double ypos) {
   AppState* state = static_cast<AppState*>(glfwGetWindowUserPointer(window));
   if (state == nullptr) {

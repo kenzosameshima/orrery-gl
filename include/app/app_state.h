@@ -18,7 +18,6 @@ namespace camera_config {
 inline constexpr double kMoveSpeedMetersPerSecond = 1.0e9;
 inline constexpr double kScrollMoveSpeedMetersPerSecond = 5.0e10;
 inline constexpr float kMouseSensitivity = 0.1f;
-inline constexpr double kObjectPlacementStepMeters = 1.0e8;
 inline constexpr double kFocusOffsetMeters = 5.0e8;
 inline constexpr double kMinimumFocusDistanceMeters = 1.0e7;
 inline constexpr double kDefaultOrbitDistanceMeters = 4.5e11;
@@ -132,7 +131,6 @@ struct AppState {
   InputState input_state;
   Projection projection;
   WindowState window_state;
-  double initial_mass = 1.0e20;
 };
 
 #endif  // GRAVITY_SIM_INCLUDE_APP_APP_STATE_H_

@@ -19,7 +19,6 @@ void ApplyInputIntent(GLFWwindow* window,
                       AppState& state);
 void UpdateCameraView(AppState& state);
 
-void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
 void MouseMoveCallback(GLFWwindow* window, double xpos, double ypos);
 void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
 void WindowFocusCallback(GLFWwindow* window, int focused);
