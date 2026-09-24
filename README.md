@@ -10,8 +10,8 @@ A high-performance 3D N-body gravitational physics simulation with real-time GPU
 This project implements a real-time gravitational N-body simulation featuring:
 
 - **Advanced Physics Simulation**
-  - Direct pairwise N-body gravitational dynamics tuned for the planned
-    31-body Solar System scope
+  - Direct pairwise N-body gravitational dynamics for the built-in 31-body
+    Solar System (Sun through Neptune, with major moons)
   - Leapfrog (kick-drift-kick) integration for energy conservation
   - Fixed timestep control for reproducible orbital evolution
   - Gravitational softening to prevent singularities
@@ -19,8 +19,10 @@ This project implements a real-time gravitational N-body simulation featuring:
 
 - **Real-time Rendering**
   - GPU-accelerated instanced rendering (1 draw call for all bodies)
+  - Per-fragment lighting on celestial bodies, with an emissive glow pass
+    for stars
   - Orbital trail visualization with age-based transparency
-  - Background grid with gravitational distortion
+  - Background grid with gravitational (Flamm's paraboloid) distortion
   - Configurable camera tracking and free-look modes
 
 - **Interactive Controls**
@@ -153,7 +155,7 @@ The codebase is organized into six major components:
    - `render_config`: Rendering quality and visual parameters
 
 3. **Core Data Structures**
-   - `Body`: Physical body state (position, velocity, mass, trails)
+   - `Body`: Physical body state (position, velocity, mass, radius)
    - `Camera`: View state and focus tracking
    - `SimulationState`: Global simulation flags and body collection
 
@@ -191,7 +193,7 @@ reproducible orbital evolution across variable render frame times.
 
 ## Performance Characteristics
 
-- **Pairwise Solver**: O(n²) — suitable for the planned 31 celestial bodies
+- **Pairwise Solver**: O(n²) — suitable for the current 31-body scope
 - **Rendering**: Single draw call (GPU instancing) — O(n) constant cost
 
 ## Known Limitations
@@ -207,16 +209,21 @@ reproducible orbital evolution across variable render frame times.
 - [ ] Textures
 - [ ] Multiple body types with different rendering styles
 - [ ] Advanced collision physics (angular momentum, deformation)
-- [ ] Extended precision (double) for long-term stability
+- [ ] Double-precision rendering pipeline (physics is already double; only
+      the GLSL/vertex data path is single-precision float)
 - [ ] Hierarchical space partitioning optimization if the simulation scope grows
 - [ ] GPU-accelerated physics compute shaders
 
 ## Compiler Warnings
 
-This project is built with strict compiler flags:
-- `-Werror`: All warnings treated as errors
-- `-Wall -Wextra -Wpedantic`: Comprehensive warnings
-- `-Wstrict-overflow=2 -Wstrict-null-sentinel`: Extra safety
+This project is built with strict compiler flags (identical in both the
+Makefile and CMakeLists.txt):
+```
+-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow
+-Wformat=2 -Wcast-align -Wmissing-declarations -Wold-style-cast
+-Woverloaded-virtual -Wnon-virtual-dtor -Wstrict-null-sentinel
+-Wstrict-overflow=2 -Wundef -Werror
+```
 
 This ensures high code quality and catches potential issues early.
 
@@ -243,5 +250,5 @@ Contributions are welcome! Please:
 ---
 
 **Version**: 1.0.0
-**Last Updated**: March 2026
+**Last Updated**: September 2026
 **Status**: Alpha (active development)

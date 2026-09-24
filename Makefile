@@ -32,16 +32,22 @@ INCLUDE_DIR := include
 
 # Output executable
 TARGET      := $(BIN_DIR)/gravity-sim
-TEST_TARGET := $(BIN_DIR)/physics-tests
+TEST_TARGET := $(BIN_DIR)/physics_tests
 
 # Source files (recursive, supports subdirectories)
 SOURCES     := $(shell find $(SRC_DIR) -name '*.cc')
 OBJECTS     := $(patsubst $(SRC_DIR)/%.cc,$(BUILD_DIR)/%.o,$(SOURCES))
 DEPENDS     := $(OBJECTS:.o=.d)
-PHYSICS_SOURCES := $(wildcard $(SRC_DIR)/physics/*.cc)
+# Sources needed by physics_tests: physics itself, plus the other pure
+# (non-GL) computational modules that are also unit-tested -- grid mesh
+# generation and orbital mechanics. Keep in sync with CMakeLists.txt's
+# TEST_SOURCES.
+TEST_LIB_SOURCES := $(wildcard $(SRC_DIR)/physics/*.cc) \
+                     $(SRC_DIR)/render/mesh.cc \
+                     $(SRC_DIR)/simulation/orbital_elements.cc
 TEST_SOURCES := $(TEST_DIR)/physics_tests.cc
 TEST_OBJECTS := $(patsubst $(TEST_DIR)/%.cc,$(BUILD_DIR)/$(TEST_DIR)/%.o,$(TEST_SOURCES)) \
-                $(patsubst $(SRC_DIR)/%.cc,$(BUILD_DIR)/%.o,$(PHYSICS_SOURCES))
+                $(patsubst $(SRC_DIR)/%.cc,$(BUILD_DIR)/%.o,$(TEST_LIB_SOURCES))
 TEST_DEPENDS := $(TEST_OBJECTS:.o=.d)
 
 # Include paths
