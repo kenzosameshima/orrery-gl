@@ -247,6 +247,10 @@ Contributions are welcome! Please:
 - **Physics**: Borrowed algorithms from classic N-body simulation literature
 - **Rendering**: OpenGL + GLFW + GLEW + GLM ecosystem
 
+## License
+
+MIT — see [LICENSE](LICENSE).
+
 ---
 
 **Version**: 1.0.0
