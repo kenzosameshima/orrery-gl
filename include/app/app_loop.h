@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_APP_APP_LOOP_H_
-#define GRAVITY_SIM_INCLUDE_APP_APP_LOOP_H_
+#ifndef ORRERY_GL_INCLUDE_APP_APP_LOOP_H_
+#define ORRERY_GL_INCLUDE_APP_APP_LOOP_H_
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -17,4 +17,4 @@ void RunMainLoop(GLFWwindow* window,
                  TrailRenderer& trail_renderer,
                  SphereRenderer& sphere_renderer);
 
-#endif  // GRAVITY_SIM_INCLUDE_APP_APP_LOOP_H_
+#endif  // ORRERY_GL_INCLUDE_APP_APP_LOOP_H_

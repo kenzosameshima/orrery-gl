@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_PHYSICS_BODY_H_
-#define GRAVITY_SIM_INCLUDE_PHYSICS_BODY_H_
+#ifndef ORRERY_GL_INCLUDE_PHYSICS_BODY_H_
+#define ORRERY_GL_INCLUDE_PHYSICS_BODY_H_
 
 #include <glm/glm.hpp>
 
@@ -27,4 +27,4 @@ struct Body {
   void RecomputeRadius();
 };
 
-#endif  // GRAVITY_SIM_INCLUDE_PHYSICS_BODY_H_
+#endif  // ORRERY_GL_INCLUDE_PHYSICS_BODY_H_

@@ -1,4 +1,4 @@
-# Gravity Simulation
+# Orrery-GL
 
 A high-performance 3D N-body gravitational physics simulation with real-time GPU-accelerated rendering.
 
@@ -85,7 +85,7 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 
 # Run
-./build/bin/gravity-sim
+./build/bin/orrery-gl
 
 # Install
 cmake --install build
@@ -97,10 +97,10 @@ cmake --install build
 
 ```bash
 # If built with Makefile
-./bin/gravity-sim
+./bin/orrery-gl
 
 # If built with CMake
-./build/bin/gravity-sim
+./build/bin/orrery-gl
 ```
 
 ### Controls
@@ -122,7 +122,7 @@ cmake --install build
 ## Project Structure
 
 ```
-gravity-sim/
+orrery-gl/
 ├── src/
 │   ├── main.cc               # Application entry point
 │   ├── app/                  # Window, input, camera, main loop

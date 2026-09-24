@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_PHYSICS_PHYSICS_CONFIG_H_
-#define GRAVITY_SIM_INCLUDE_PHYSICS_PHYSICS_CONFIG_H_
+#ifndef ORRERY_GL_INCLUDE_PHYSICS_PHYSICS_CONFIG_H_
+#define ORRERY_GL_INCLUDE_PHYSICS_PHYSICS_CONFIG_H_
 
 namespace physics_config {
 
@@ -29,4 +29,4 @@ inline constexpr double kGravitationalSoftening = 1.0;
 
 }  // namespace physics_config
 
-#endif  // GRAVITY_SIM_INCLUDE_PHYSICS_PHYSICS_CONFIG_H_
+#endif  // ORRERY_GL_INCLUDE_PHYSICS_PHYSICS_CONFIG_H_

@@ -31,7 +31,7 @@ BIN_DIR     := bin
 INCLUDE_DIR := include
 
 # Output executable
-TARGET      := $(BIN_DIR)/gravity-sim
+TARGET      := $(BIN_DIR)/orrery-gl
 TEST_TARGET := $(BIN_DIR)/physics_tests
 
 # Source files (recursive, supports subdirectories)
@@ -114,7 +114,7 @@ clean:
 
 # Show help
 help:
-	@echo "Gravity Simulation - Makefile Targets"
+	@echo "Orrery-GL - Makefile Targets"
 	@echo "======================================"
 	@echo "  make build       - Build the project (default)"
 	@echo "  make debug       - Build with debugging symbols"
@@ -138,7 +138,7 @@ help:
 # Install target (user must run with sudo if needed)
 install: release
 	@echo "Installing $(TARGET) to /usr/local/bin/"
-	cp $(TARGET) /usr/local/bin/gravity-sim
+	cp $(TARGET) /usr/local/bin/orrery-gl
 	@echo "✓ Installation complete"
 	@echo "Note: If you don't have write permissions, run: sudo make install"
 

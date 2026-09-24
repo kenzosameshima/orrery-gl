@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_RENDER_RENDER_CONFIG_H_
-#define GRAVITY_SIM_INCLUDE_RENDER_RENDER_CONFIG_H_
+#ifndef ORRERY_GL_INCLUDE_RENDER_RENDER_CONFIG_H_
+#define ORRERY_GL_INCLUDE_RENDER_RENDER_CONFIG_H_
 
 #include <cstddef>
 
@@ -26,4 +26,4 @@ inline constexpr double kTrailMinSampleInterval = 0.01;
 
 }  // namespace render_config
 
-#endif  // GRAVITY_SIM_INCLUDE_RENDER_RENDER_CONFIG_H_
+#endif  // ORRERY_GL_INCLUDE_RENDER_RENDER_CONFIG_H_

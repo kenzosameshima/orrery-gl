@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_APP_APP_STATE_H_
-#define GRAVITY_SIM_INCLUDE_APP_APP_STATE_H_
+#ifndef ORRERY_GL_INCLUDE_APP_APP_STATE_H_
+#define ORRERY_GL_INCLUDE_APP_APP_STATE_H_
 
 #include <vector>
 #include <string>
@@ -133,4 +133,4 @@ struct AppState {
   WindowState window_state;
 };
 
-#endif  // GRAVITY_SIM_INCLUDE_APP_APP_STATE_H_
+#endif  // ORRERY_GL_INCLUDE_APP_APP_STATE_H_

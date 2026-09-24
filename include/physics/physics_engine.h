@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_PHYSICS_PHYSICS_ENGINE_H_
-#define GRAVITY_SIM_INCLUDE_PHYSICS_PHYSICS_ENGINE_H_
+#ifndef ORRERY_GL_INCLUDE_PHYSICS_PHYSICS_ENGINE_H_
+#define ORRERY_GL_INCLUDE_PHYSICS_PHYSICS_ENGINE_H_
 
 #include <vector>
 
@@ -50,4 +50,4 @@ class PhysicsEngine {
   double time_scale_ = physics_config::kPhysicsTimeScale;
 };
 
-#endif  // GRAVITY_SIM_INCLUDE_PHYSICS_PHYSICS_ENGINE_H_
+#endif  // ORRERY_GL_INCLUDE_PHYSICS_PHYSICS_ENGINE_H_

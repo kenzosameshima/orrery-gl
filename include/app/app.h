@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_APP_APP_H_
-#define GRAVITY_SIM_INCLUDE_APP_APP_H_
+#ifndef ORRERY_GL_INCLUDE_APP_APP_H_
+#define ORRERY_GL_INCLUDE_APP_APP_H_
 
 #include <vector>
 
@@ -27,4 +27,4 @@ void EnsureBodyVisuals(SimulationState& simulation);
 void UpdateBodyTrails(SimulationState& simulation, double simulated_delta_time);
 void ConvertToBarycentricFrame(std::vector<Body>& bodies);
 
-#endif  // GRAVITY_SIM_INCLUDE_APP_APP_H_
+#endif  // ORRERY_GL_INCLUDE_APP_APP_H_

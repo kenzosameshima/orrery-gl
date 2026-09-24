@@ -1,5 +1,5 @@
-#ifndef GRAVITY_SIM_INCLUDE_RENDER_MESH_H_
-#define GRAVITY_SIM_INCLUDE_RENDER_MESH_H_
+#ifndef ORRERY_GL_INCLUDE_RENDER_MESH_H_
+#define ORRERY_GL_INCLUDE_RENDER_MESH_H_
 
 #include <vector>
 
@@ -20,4 +20,4 @@
     const glm::dvec3& camera_position_m,
     const RenderTransform& render_transform);
 
-#endif  // GRAVITY_SIM_INCLUDE_RENDER_MESH_H_
+#endif  // ORRERY_GL_INCLUDE_RENDER_MESH_H_
