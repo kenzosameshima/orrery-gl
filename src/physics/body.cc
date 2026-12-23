@@ -1,5 +1,6 @@
 #include "physics/body.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <glm/gtc/constants.hpp>

@@ -13,7 +13,7 @@
 #include "render/shader_program.h"
 #include "render/sphere_renderer.h"
 #include "render/trail_renderer.h"
-#include "simulation/presets.h"
+#include "app/presets.h"
 
 int RunApplication() {
   GLFWwindow* window = InitializeGlfw();

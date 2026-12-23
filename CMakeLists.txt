@@ -1,90 +1,124 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.24)
 
 project(orrery_gl
-  LANGUAGES CXX
-  DESCRIPTION "3D N-body Gravitational Simulation with OpenGL Rendering"
+  LANGUAGES C CXX
+  DESCRIPTION "Solar System viewer with OpenGL rendering"
   VERSION 1.0.0
 )
 
-# C++20 with strict standard compliance
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-# Recursive source discovery (supports subdirectories)
-file(GLOB_RECURSE SOURCES
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc"
-)
-file(GLOB_RECURSE HEADERS
-  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
-  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
-)
+# ============================================================================
+# Dependencies
+# ============================================================================
 
-# Sources needed by physics_tests: physics itself, plus the other pure
-# (non-GL) computational modules that are also unit-tested -- grid mesh
-# generation and orbital mechanics.
-set(TEST_SOURCES
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/body.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/collisions.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/conservation.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/integration.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/pairwise_solver.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/physics_engine.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/simulation/orbital_elements.cc"
-)
+# System packages are used when present; otherwise pinned releases are
+# downloaded, so a fresh checkout builds without a package manager.
+include(FetchContent)
 
-# Create executable
-add_executable(orrery_gl ${SOURCES} ${HEADERS})
-
-target_include_directories(orrery_gl
-	PRIVATE
-		${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-# Libraries
 find_package(OpenGL REQUIRED)
-find_package(GLEW REQUIRED)
-find_package(glfw3 3.3 REQUIRED CONFIG)
-find_package(glm CONFIG QUIET)  # Header-only, optional
 
-target_link_libraries(orrery_gl
-  PRIVATE
-    OpenGL::GL
-    GLEW::GLEW
-    glfw
-)
+find_package(glm CONFIG QUIET)
+if(NOT TARGET glm::glm)
+  FetchContent_Declare(glm
+    URL https://github.com/g-truc/glm/archive/refs/tags/1.0.1.tar.gz
+    URL_HASH SHA256=9f3174561fd26904b23f0db5e560971cbf9b3cbda0b280f04d5c379d03bf234c
+    SYSTEM
+  )
+  FetchContent_MakeAvailable(glm)
+endif()
 
-# Compiler warnings (matching Makefile strictness)
-if(MSVC)
-  target_compile_options(orrery_gl PRIVATE
-    /W4 /permissive-
-    /w14242 /w14254 /w14263 /w14265 /w14287 /we4289
-    /w14296 /w14311 /w14545 /w14546 /w14547 /w14549
-    /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928
+find_package(glfw3 3.3 CONFIG QUIET)
+if(NOT TARGET glfw)
+  set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(glfw
+    URL https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.zip
+    URL_HASH SHA256=b5ec004b2712fd08e8861dc271428f048775200a2df719ccf575143ba749a3e9
+    SYSTEM
   )
-else()
-  target_compile_options(orrery_gl PRIVATE
-    -std=c++20
-    -Wall -Wextra -Wpedantic
-    -Wconversion -Wsign-conversion
-    -Wshadow -Wformat=2 -Wcast-align
-    -Wmissing-declarations -Wold-style-cast
-    -Woverloaded-virtual -Wnon-virtual-dtor
-    -Wstrict-null-sentinel -Wstrict-overflow=2
-    -Wundef -Werror
+  FetchContent_MakeAvailable(glfw)
+endif()
+
+find_package(GLEW QUIET)
+if(NOT TARGET GLEW::GLEW)
+  # GLEW ships its CMake project in a subfolder with outdated policies, and it
+  # is a single source file, so compile that directly.
+  FetchContent_Declare(glew
+    URL https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0.zip
+    URL_HASH SHA256=a9046a913774395a095edcc0b0ac2d81c3aacca61787b39839b941e9be14e0d4
+    SOURCE_SUBDIR do-not-configure
   )
+  FetchContent_MakeAvailable(glew)
+  add_library(orrery_glew STATIC "${glew_SOURCE_DIR}/src/glew.c")
+  target_include_directories(orrery_glew SYSTEM PUBLIC
+    "${glew_SOURCE_DIR}/include")
+  target_compile_definitions(orrery_glew PUBLIC GLEW_STATIC GLEW_NO_GLU)
+  target_link_libraries(orrery_glew PUBLIC OpenGL::GL)
+  add_library(GLEW::GLEW ALIAS orrery_glew)
 endif()
 
 # ============================================================================
-# Build output configuration
+# Targets
 # ============================================================================
 
-# Set build and bin directories (matching Makefile structure)
-set_target_properties(orrery_gl PROPERTIES
-  OUTPUT_NAME "orrery-gl"
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+function(orrery_enable_warnings target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE
+      /W4 /WX /permissive- /utf-8
+      /w14242 /w14254 /w14263 /w14265 /w14287 /we4289
+      /w14296 /w14311 /w14545 /w14546 /w14547 /w14549
+      /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928
+    )
+  else()
+    target_compile_options(${target} PRIVATE
+      -Wall -Wextra -Wpedantic
+      -Wconversion -Wsign-conversion
+      -Wshadow -Wformat=2 -Wcast-align
+      -Wmissing-declarations -Wold-style-cast
+      -Woverloaded-virtual -Wnon-virtual-dtor
+      -Wundef -Werror
+    )
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      target_compile_options(${target} PRIVATE -Wstrict-null-sentinel)
+    endif()
+  endif()
+endfunction()
+
+# Everything that needs no window or GL context, so tests can link it alone.
+file(GLOB CORE_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/simulation/*.cc"
 )
+add_library(orrery_core STATIC
+  ${CORE_SOURCES}
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc"
+)
+target_include_directories(orrery_core PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(orrery_core PUBLIC glm::glm)
+orrery_enable_warnings(orrery_core)
+
+file(GLOB APP_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/*.cc"
+)
+list(REMOVE_ITEM APP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc")
+add_executable(orrery_gl ${APP_SOURCES})
+set_target_properties(orrery_gl PROPERTIES OUTPUT_NAME "orrery-gl")
+target_link_libraries(orrery_gl PRIVATE
+  orrery_core OpenGL::GL GLEW::GLEW glfw)
+orrery_enable_warnings(orrery_gl)
 
 # ============================================================================
 # Tests
@@ -92,62 +126,15 @@ set_target_properties(orrery_gl PROPERTIES
 
 enable_testing()
 
-add_executable(physics_tests
-  "${CMAKE_CURRENT_SOURCE_DIR}/tests/physics_tests.cc"
-  ${TEST_SOURCES}
-)
+# One executable per tests/*_tests.cc file.
+file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/*_tests.cc")
+foreach(test_source IN LISTS TEST_SOURCES)
+  get_filename_component(test_name "${test_source}" NAME_WE)
+  add_executable(${test_name} "${test_source}")
+  target_link_libraries(${test_name} PRIVATE orrery_core)
+  orrery_enable_warnings(${test_name})
+  add_test(NAME ${test_name} COMMAND ${test_name})
+endforeach()
 
-target_include_directories(physics_tests
-  PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-if(MSVC)
-  target_compile_options(physics_tests PRIVATE
-    /W4 /permissive-
-    /w14242 /w14254 /w14263 /w14265 /w14287 /we4289
-    /w14296 /w14311 /w14545 /w14546 /w14547 /w14549
-    /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928
-  )
-else()
-  target_compile_options(physics_tests PRIVATE
-    -std=c++20
-    -Wall -Wextra -Wpedantic
-    -Wconversion -Wsign-conversion
-    -Wshadow -Wformat=2 -Wcast-align
-    -Wmissing-declarations -Wold-style-cast
-    -Woverloaded-virtual -Wnon-virtual-dtor
-    -Wstrict-null-sentinel -Wstrict-overflow=2
-    -Wundef -Werror
-  )
-endif()
-
-set_target_properties(physics_tests PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
-)
-
-add_test(NAME physics_tests COMMAND physics_tests)
-
-# ============================================================================
-# Install configuration (optional)
-# ============================================================================
-
-install(TARGETS orrery_gl
-  RUNTIME DESTINATION bin
-)
-
-# Print build configuration
-message(STATUS "")
-message(STATUS "Orrery-GL Configuration:")
-message(STATUS "  C++ Standard: C++20")
-message(STATUS "  Build Type: ${CMAKE_BUILD_TYPE}")
-message(STATUS "  Compiler: ${CMAKE_CXX_COMPILER}")
-message(STATUS "")
-message(STATUS "Build with:")
-message(STATUS "  cmake -B build")
-message(STATUS "  cmake --build build --parallel")
-message(STATUS "  ctest --test-dir build --output-on-failure")
-message(STATUS "")
-message(STATUS "Or use the Makefile for convenience:")
-message(STATUS "  make -j")
-message(STATUS "")
+install(TARGETS orrery_gl RUNTIME DESTINATION bin)
