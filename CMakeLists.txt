@@ -98,6 +98,7 @@ endfunction()
 file(GLOB CORE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/*.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/simulation/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/view/*.cc"
 )
 add_library(orrery_core STATIC
   ${CORE_SOURCES}
