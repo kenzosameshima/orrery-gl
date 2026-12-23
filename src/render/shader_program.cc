@@ -16,36 +16,51 @@ uniform mat4 view;
 uniform mat4 projection;
 uniform bool use_instancing;
 out vec4 vertexColor;
-out float lightIntensity;
-out float glowFlag;
+out vec3 worldNormal;
+out vec3 worldPosition;
+out float viewDepth;
+flat out float glowFlag;
+flat out float litFlag;
 void main() {
   mat4 transform = use_instancing ? instanceModel : model;
-  gl_Position = projection * view * transform * vec4(aPos, 1.0);
+  vec4 position = transform * vec4(aPos, 1.0);
+  gl_Position = projection * view * position;
   vertexColor = use_instancing ? instanceColor : aColor;
 
-  // aPos is a point on the unit sphere mesh, so it doubles as its own
-  // local-space normal; only meaningful for the instanced sphere pass
-  // (grid/trail geometry isn't sphere-shaped, so they stay unlit).
-  vec3 normal = normalize(aPos);
-  vec3 worldPos = (transform * vec4(aPos, 1.0)).xyz;
-  vec3 dirToCenter = normalize(-worldPos);
-  lightIntensity = use_instancing ? max(dot(normal, dirToCenter), 0.15) : 1.0;
+  // aPos lies on the unit sphere mesh, so it doubles as its own normal. Grid
+  // and trail geometry is not sphere-shaped and stays unlit.
+  worldNormal = aPos;
+  worldPosition = position.xyz;
+  viewDepth = gl_Position.w;
   glowFlag = use_instancing ? instanceGlow : 0.0;
+  litFlag = use_instancing ? 1.0 : 0.0;
 }
 )glsl";
 
 constexpr char kDefaultFragmentShaderSource[] = R"glsl(#version 330 core
 in vec4 vertexColor;
-in float lightIntensity;
-in float glowFlag;
+in vec3 worldNormal;
+in vec3 worldPosition;
+in float viewDepth;
+flat in float glowFlag;
+flat in float litFlag;
 out vec4 FragColor;
 uniform float glow_brightness_multiplier;
+uniform float far_plane;
+uniform vec3 light_position;
 void main() {
+  // Logarithmic depth: planets up close and orbits tens of AU away do not fit
+  // in the precision of a standard depth buffer.
+  gl_FragDepth = log2(1.0 + viewDepth) / log2(1.0 + far_plane);
+
   if (glowFlag > 0.5) {
     FragColor = vec4(vertexColor.rgb * glow_brightness_multiplier, vertexColor.a);
+  } else if (litFlag > 0.5) {
+    vec3 toLight = normalize(light_position - worldPosition);
+    float diffuse = max(dot(normalize(worldNormal), toLight), 0.0);
+    FragColor = vec4(vertexColor.rgb * (0.04 + 0.96 * diffuse), vertexColor.a);
   } else {
-    float fade = smoothstep(0.0, 10.0, lightIntensity * 10.0);
-    FragColor = vec4(vertexColor.rgb * fade, vertexColor.a);
+    FragColor = vertexColor;
   }
 }
 )glsl";

@@ -15,7 +15,39 @@
 #include "render/trail_renderer.h"
 #include "app/presets.h"
 
-int RunApplication() {
+namespace {
+
+bool ApplyStartupView(const Options& options, AppState& state) {
+  if (!options.focus.empty()) {
+    int index = -1;
+    for (size_t i = 0; i < state.simulation.body_metadata.size(); ++i) {
+      if (state.simulation.body_metadata[i].name == options.focus) {
+        index = static_cast<int>(i);
+      }
+    }
+    if (index < 0) {
+      std::cerr << "Unknown body: " << options.focus << std::endl;
+      return false;
+    }
+    FocusOnBody(state, index);
+    if (options.distance_radii) {
+      state.camera.orbit_distance_m =
+          *options.distance_radii *
+          state.simulation.bodies[static_cast<size_t>(index)].physical_radius_m;
+    }
+  }
+  if (options.distance_au) {
+    state.camera.orbit_distance_m =
+        *options.distance_au * physics_config::kMetersPerAstronomicalUnit;
+  }
+  state.camera.yaw = options.yaw_degrees.value_or(state.camera.yaw);
+  state.camera.pitch = options.pitch_degrees.value_or(state.camera.pitch);
+  return true;
+}
+
+}  // namespace
+
+int RunApplication(const Options& options) {
   GLFWwindow* window = InitializeGlfw();
   if (window == nullptr) {
     return -1;
@@ -34,10 +66,13 @@ int RunApplication() {
   state.render_context.projection_loc = program.Uniform("projection");
   state.render_context.use_instancing_loc = program.Uniform("use_instancing");
 
+  state.render_context.light_position_loc = program.Uniform("light_position");
+
   program.Use();
 
   UpdateProjection(window, state);
   glUniform1i(state.render_context.use_instancing_loc, 0);
+  glUniform1f(program.Uniform("far_plane"), state.projection.far_plane);
   glUniform1f(program.Uniform("glow_brightness_multiplier"),
              render_config::kGlowBrightnessMultiplier);
 
@@ -56,6 +91,10 @@ int RunApplication() {
   }
 
   LoadInnerSolarSystemPreset(state);
+  if (!ApplyStartupView(options, state)) {
+    glfwTerminate();
+    return -1;
+  }
 
   SphereRenderer sphere_renderer;
   GridRenderer grid_renderer;
@@ -65,7 +104,7 @@ int RunApplication() {
             << std::endl;
 
   RunMainLoop(window, state, program, grid_renderer, trail_renderer,
-              sphere_renderer);
+              sphere_renderer, options.screenshot_path);
 
   glfwTerminate();
   return 0;

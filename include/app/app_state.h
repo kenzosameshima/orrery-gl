@@ -21,7 +21,9 @@ inline constexpr float kMouseSensitivity = 0.1f;
 inline constexpr double kFocusOffsetMeters = 5.0e8;
 inline constexpr double kMinimumFocusDistanceMeters = 1.0e7;
 inline constexpr double kDefaultOrbitDistanceMeters = 4.5e11;
-inline constexpr double kMinimumOrbitDistanceMeters = 1.0e7;
+inline constexpr double kMinimumOrbitDistanceMeters = 1.0e6;
+inline constexpr double kMinimumOrbitDistanceRadii = 1.2;
+inline constexpr double kFocusDistanceRadii = 6.0;
 inline constexpr double kOrbitPanDistancePerSecond = 0.8;
 
 }  // namespace camera_config
@@ -29,8 +31,8 @@ inline constexpr double kOrbitPanDistancePerSecond = 0.8;
 struct Projection {
   float fov_degrees = 45.0f;
   float aspect = 800.0f / 600.0f;
-  float near_plane = 0.1f;
-  float far_plane = render_config::kGridProjectionFarPlane;
+  float near_plane = render_config::kNearPlane;
+  float far_plane = render_config::kFarPlane;
 
   [[nodiscard]] glm::mat4 Matrix() const {
     return glm::perspective(glm::radians(fov_degrees), aspect, near_plane,
@@ -63,6 +65,7 @@ struct InputIntent {
   bool quit = false;
 
   bool toggle_trails = false;
+  bool toggle_grid = false;
   bool report_fixed_timestep = false;
   bool toggle_monitoring = false;
   bool cycle_focus = false;
@@ -75,6 +78,7 @@ struct InputIntent {
 struct InputState {
   bool k_key_was_pressed = false;
   bool t_key_was_pressed = false;
+  bool g_key_was_pressed = false;
   bool n_key_was_pressed = false;
   bool m_key_was_pressed = false;
   bool f_key_was_pressed = false;
@@ -115,6 +119,7 @@ struct SimulationState {
   bool running = true;
   bool paused = false;
   bool trails_enabled = true;
+  bool grid_enabled = false;
   bool conservation_monitoring_enabled = false;
   bool vsync_enabled = true;
 

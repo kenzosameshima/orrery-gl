@@ -11,9 +11,6 @@ struct Body {
   double mass = 0.0;
   double density = 3344.0;
   double physical_radius_m = 0.0;
-  double render_radius = 0.0;
-  double visual_radius_scale = 1.0;
-  double minimum_render_radius = 0.0;
   bool radius_from_density = true;
 
   bool initializing = false;

@@ -70,7 +70,9 @@ void SphereRenderer::DrawBodiesInstanced(
         render_transform.PositionRelativeToCamera(body.position,
                                                   camera_position_m));
     model = glm::scale(model,
-                       glm::vec3(static_cast<float>(body.render_radius)));
+                       glm::vec3(render_transform.ApparentRadius(
+                           body.physical_radius_m,
+                           glm::length(body.position - camera_position_m))));
 
     instance_models_.push_back(model);
     if (body_index < body_visuals.size()) {

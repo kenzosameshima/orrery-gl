@@ -62,7 +62,8 @@ glm::dvec3 RotatePerifocalToSimulation(const glm::dvec3& vector,
   const double standard_z =
       (sin_arg * sin_inc) * vector.x + (cos_arg * sin_inc) * vector.y;
 
-  return glm::dvec3(standard_x, standard_z, standard_y);
+  // Ecliptic north is +Y here; Z is negated to keep the frame right-handed.
+  return glm::dvec3(standard_x, standard_z, -standard_y);
 }
 
 State StateFromElements(const Elements& elements,

@@ -43,30 +43,6 @@ int FindBodyIndexByName(const std::vector<BodyMetadata>& metadata,
   return -1;
 }
 
-double VisualScaleForKind(BodyKind kind) {
-  switch (kind) {
-    case BodyKind::kStar:
-      return 0.08;
-    case BodyKind::kPlanet:
-      return 0.40;
-    case BodyKind::kMoon:
-      return 0.80;
-  }
-  return 1.0;
-}
-
-double MinimumRadiusForKind(BodyKind kind) {
-  switch (kind) {
-    case BodyKind::kStar:
-      return 10.0;
-    case BodyKind::kPlanet:
-      return 0.45;
-    case BodyKind::kMoon:
-      return 0.25;
-  }
-  return physics_config::kMinimumRenderRadius;
-}
-
 size_t TrailLengthForKind(BodyKind kind) {
   switch (kind) {
     case BodyKind::kStar:
@@ -105,9 +81,6 @@ Body MakeBodyFromCatalog(const CatalogEntry& entry,
   }
 
   Body body(position, velocity, entry.body.mass_kg, 1.0, entry.body.radius_m);
-  body.visual_radius_scale = VisualScaleForKind(entry.kind);
-  body.minimum_render_radius = MinimumRadiusForKind(entry.kind);
-  body.RecomputeRadius();
   return body;
 }
 

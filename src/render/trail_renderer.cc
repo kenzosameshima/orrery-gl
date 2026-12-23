@@ -94,7 +94,6 @@ void TrailRenderer::DrawTrails(
                      glm::value_ptr(model));
 
   vao_.Bind();
-  glLineWidth(2.0f);
   glMultiDrawArrays(GL_LINE_STRIP, draw_firsts_.data(), draw_counts_.data(),
                     static_cast<GLsizei>(draw_firsts_.size()));
 }

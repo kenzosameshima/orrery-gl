@@ -57,6 +57,16 @@ int NextFocusableIndex(const SimulationState& simulation,
   return -1;
 }
 
+double MinimumOrbitDistance(const AppState& state) {
+  const int focused = state.camera.focused_body_index;
+  if (focused < 0) {
+    return camera_config::kMinimumOrbitDistanceMeters;
+  }
+  return camera_config::kMinimumOrbitDistanceRadii *
+         state.simulation.bodies[static_cast<size_t>(focused)]
+             .physical_radius_m;
+}
+
 void UpdateOrbitCamera(Camera& camera) {
   constexpr glm::vec3 kWorldUp(0.0f, 1.0f, 0.0f);
 
@@ -75,6 +85,17 @@ void UpdateOrbitCamera(Camera& camera) {
 }
 
 }  // namespace
+
+void FocusOnBody(AppState& state, int index) {
+  state.camera.focused_body_index = index;
+  if (index < 0) {
+    return;
+  }
+  const Body& body = state.simulation.bodies[static_cast<size_t>(index)];
+  state.camera.orbit_target_m = body.position;
+  state.camera.orbit_distance_m =
+      camera_config::kFocusDistanceRadii * body.physical_radius_m;
+}
 
 void UpdateProjection(GLFWwindow* window, AppState& state) {
   int width, height;
@@ -143,6 +164,10 @@ InputIntent GatherInputIntent(GLFWwindow* window, AppState& state) {
   intent.toggle_trails =
       t_key_is_pressed && !state.input_state.t_key_was_pressed;
   state.input_state.t_key_was_pressed = t_key_is_pressed;
+
+  const bool g_key_is_pressed = glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS;
+  intent.toggle_grid = g_key_is_pressed && !state.input_state.g_key_was_pressed;
+  state.input_state.g_key_was_pressed = g_key_is_pressed;
 
   const bool n_key_is_pressed = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
   intent.report_fixed_timestep =
@@ -236,6 +261,9 @@ void ApplyInputIntent(GLFWwindow* window,
   if (intent.toggle_trails) {
     state.simulation.trails_enabled = !state.simulation.trails_enabled;
   }
+  if (intent.toggle_grid) {
+    state.simulation.grid_enabled = !state.simulation.grid_enabled;
+  }
   if (intent.report_fixed_timestep) {
     std::cout << "Fixed timestep: "
               << physics_config::kFixedPhysicsStepSeconds
@@ -249,26 +277,10 @@ void ApplyInputIntent(GLFWwindow* window,
                                                                    : "disabled")
               << std::endl;
   }
-  if (intent.cycle_focus) {
-    state.camera.focused_body_index =
-        NextFocusableIndex(state.simulation, state.camera.focused_body_index,
-                           false);
-    if (state.camera.focused_body_index >= 0) {
-      state.camera.orbit_target_m =
-          state.simulation.bodies[static_cast<size_t>(
-              state.camera.focused_body_index)]
-              .position;
-    }
-  }
-  if (intent.cycle_planet_focus) {
-    state.camera.focused_body_index =
-        NextFocusableIndex(state.simulation, state.camera.focused_body_index,
-                           true);
-    if (state.camera.focused_body_index >= 0) {
-      const size_t focus_index =
-          static_cast<size_t>(state.camera.focused_body_index);
-      state.camera.orbit_target_m = state.simulation.bodies[focus_index].position;
-    }
+  if (intent.cycle_focus || intent.cycle_planet_focus) {
+    FocusOnBody(state, NextFocusableIndex(state.simulation,
+                                          state.camera.focused_body_index,
+                                          intent.cycle_planet_focus));
   }
   if (intent.time_scale_preset > 0) {
     state.physics_engine.SetTimeScale(
@@ -353,7 +365,7 @@ void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset) {
 
   if (yoffset > 0.0) {
     state->camera.orbit_distance_m =
-        std::max(camera_config::kMinimumOrbitDistanceMeters,
+        std::max(MinimumOrbitDistance(*state),
                  state->camera.orbit_distance_m * 0.88);
   } else if (yoffset < 0.0) {
     state->camera.orbit_distance_m *= 1.12;

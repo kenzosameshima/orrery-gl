@@ -17,6 +17,7 @@ InputIntent GatherInputIntent(GLFWwindow* window, AppState& state);
 void ApplyInputIntent(GLFWwindow* window,
                       const InputIntent& intent,
                       AppState& state);
+void FocusOnBody(AppState& state, int index);
 void UpdateCameraView(AppState& state);
 
 void MouseMoveCallback(GLFWwindow* window, double xpos, double ypos);

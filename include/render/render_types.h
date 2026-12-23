@@ -21,6 +21,7 @@ struct RenderContext {
   GLint view_loc = -1;
   GLint projection_loc = -1;
   GLint use_instancing_loc = -1;
+  GLint light_position_loc = -1;
 };
 
 #endif  // ORRERY_GL_INCLUDE_RENDER_RENDER_TYPES_H_

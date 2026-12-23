@@ -118,7 +118,17 @@ add_executable(orrery_gl ${APP_SOURCES})
 set_target_properties(orrery_gl PROPERTIES OUTPUT_NAME "orrery-gl")
 target_link_libraries(orrery_gl PRIVATE
   orrery_core OpenGL::GL GLEW::GLEW glfw)
+target_include_directories(orrery_gl SYSTEM PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb")
 orrery_enable_warnings(orrery_gl)
+# Third-party code is exempt from this project's warning level.
+if(MSVC)
+  set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/render/stb_impl.cc"
+    PROPERTIES COMPILE_OPTIONS "/w" COMPILE_DEFINITIONS _CRT_SECURE_NO_WARNINGS)
+else()
+  set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/render/stb_impl.cc"
+    PROPERTIES COMPILE_OPTIONS "-w")
+endif()
 
 # ============================================================================
 # Tests
