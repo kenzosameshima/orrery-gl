@@ -84,6 +84,7 @@ std::optional<int> PickBody(std::span<const ScreenBody> bodies,
 
 std::vector<Label> PlaceLabels(std::span<const LabelRequest> requests,
                                std::span<const ScreenBody> bodies,
+                               glm::vec2 viewport_pixels,
                                std::span<const ScreenBox> obstacles) {
   std::vector<ScreenBox> taken(obstacles.begin(), obstacles.end());
   std::vector<Label> labels;
@@ -94,8 +95,14 @@ std::vector<Label> PlaceLabels(std::span<const LabelRequest> requests,
     }
     // Diagonal offset, so the text starts just off the rim of the disc.
     const float offset = body.radius_pixels * 0.71f + kLabelGapPixels;
-    const glm::vec2 low =
+    glm::vec2 low =
         body.center + glm::vec2(offset, -offset - 0.5f * request.size.y);
+    if (low.x + request.size.x > viewport_pixels.x) {
+      low.x = body.center.x - offset - request.size.x;
+    }
+    // Lower bound last, so a label too big for the viewport keeps its start.
+    low = glm::max(glm::min(low, viewport_pixels - request.size),
+                   glm::vec2(0.0f));
     const ScreenBox box{low, low + request.size};
     const bool overlaps = std::ranges::any_of(taken, [&](const ScreenBox& other) {
       return glm::all(glm::lessThan(box.low, other.high)) &&

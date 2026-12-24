@@ -228,6 +228,7 @@ void UserInterface::Draw(const Scene& scene,
 void UserInterface::DrawLabels(const Scene& scene, int focused_body) const {
   const std::vector<CatalogBody>& catalog = Catalog();
   const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
+  const ImVec2 display_size = ImGui::GetIO().DisplaySize;
 
   // Focused body first, then by importance; ties keep catalog order.
   std::vector<int> order;
@@ -271,7 +272,9 @@ void UserInterface::DrawLabels(const Scene& scene, int focused_body) const {
   }
 
   for (const Label& label :
-       PlaceLabels(requests, scene.screen_bodies, panels_)) {
+       PlaceLabels(requests, scene.screen_bodies,
+                   glm::vec2(display_size.x * scale.x, display_size.y * scale.y),
+                   panels_)) {
     const CatalogBody& body = BodyAt(label.body_index);
     const ImVec2 position(label.top_left.x / scale.x,
                           label.top_left.y / scale.y);
