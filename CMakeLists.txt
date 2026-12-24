@@ -130,6 +130,23 @@ else()
     PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
+# Textures are looked up next to the executable. The stamp makes a changed
+# asset get copied even when nothing needs relinking.
+file(GLOB_RECURSE ASSET_FILES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/assets/*")
+set(ASSET_STAMP "${CMAKE_CURRENT_BINARY_DIR}/assets-$<CONFIG>.stamp")
+add_custom_command(
+  OUTPUT "${ASSET_STAMP}"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:orrery_gl>/assets"
+  COMMAND ${CMAKE_COMMAND} -E touch "${ASSET_STAMP}"
+  DEPENDS ${ASSET_FILES}
+  COMMENT "Copying assets next to the executable"
+  VERBATIM
+)
+add_custom_target(orrery_assets DEPENDS "${ASSET_STAMP}")
+add_dependencies(orrery_gl orrery_assets)
+
 # ============================================================================
 # Tests
 # ============================================================================
@@ -148,3 +165,4 @@ foreach(test_source IN LISTS TEST_SOURCES)
 endforeach()
 
 install(TARGETS orrery_gl RUNTIME DESTINATION bin)
+install(DIRECTORY assets DESTINATION bin)
