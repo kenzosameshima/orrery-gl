@@ -30,8 +30,6 @@ std::optional<double> ParseNumber(const char* text) {
 
 std::optional<Options> ParseOptions(int argc, char** argv) {
   Options options;
-  options.executable_directory =
-      std::filesystem::absolute(argc > 0 ? argv[0] : "").parent_path();
   for (int i = 1; i < argc; i += 2) {
     const std::string_view flag = argv[i];
     if (i + 1 >= argc) {
