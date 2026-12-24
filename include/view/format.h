@@ -14,7 +14,7 @@
 // Kilometers up close, astronomical units across the Solar System.
 [[nodiscard]] std::string FormatDistance(double meters);
 
-// "2.4 h", "27.3 days" or "11.9 years".
+// "8.3 min", "9.9 h", "27.3 days" or "11.9 years".
 [[nodiscard]] std::string FormatDuration(double seconds);
 
 // "Real time", "1 day/s", "-30 days/s"

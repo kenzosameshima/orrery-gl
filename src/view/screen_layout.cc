@@ -83,12 +83,9 @@ std::optional<int> PickBody(std::span<const ScreenBody> bodies,
 }
 
 std::vector<Label> PlaceLabels(std::span<const LabelRequest> requests,
-                               std::span<const ScreenBody> bodies) {
-  struct Box {
-    glm::vec2 low;
-    glm::vec2 high;
-  };
-  std::vector<Box> taken;
+                               std::span<const ScreenBody> bodies,
+                               std::span<const ScreenBox> obstacles) {
+  std::vector<ScreenBox> taken(obstacles.begin(), obstacles.end());
   std::vector<Label> labels;
   for (const LabelRequest& request : requests) {
     const ScreenBody& body = bodies[static_cast<size_t>(request.body_index)];
@@ -99,8 +96,8 @@ std::vector<Label> PlaceLabels(std::span<const LabelRequest> requests,
     const float offset = body.radius_pixels * 0.71f + kLabelGapPixels;
     const glm::vec2 low =
         body.center + glm::vec2(offset, -offset - 0.5f * request.size.y);
-    const Box box{low, low + request.size};
-    const bool overlaps = std::ranges::any_of(taken, [&](const Box& other) {
+    const ScreenBox box{low, low + request.size};
+    const bool overlaps = std::ranges::any_of(taken, [&](const ScreenBox& other) {
       return glm::all(glm::lessThan(box.low, other.high)) &&
              glm::all(glm::lessThan(other.low, box.high));
     });

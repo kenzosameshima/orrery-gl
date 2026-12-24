@@ -93,10 +93,25 @@ void TestLabelsDoNotOverlap() {
       {glm::vec2(100.0f, 200.0f), 1.0f, 1.0, true}};
   const glm::vec2 size(40.0f, 12.0f);
   const std::vector<LabelRequest> requests = {{1, size}, {0, size}, {2, size}};
-  const std::vector<Label> labels = PlaceLabels(requests, bodies);
+  const std::vector<Label> labels = PlaceLabels(requests, bodies, {});
   Require(labels.size() == 2, "the crowded label is dropped");
   Require(labels[0].body_index == 1 && labels[1].body_index == 2,
           "earlier requests win");
+}
+
+void TestLabelsAvoidObstacles() {
+  std::vector<ScreenBody> bodies(2);
+  bodies[0].center = glm::vec2(100.0f, 100.0f);
+  bodies[1].center = glm::vec2(400.0f, 100.0f);
+  bodies[0].visible = bodies[1].visible = true;
+  const glm::vec2 size(40.0f, 10.0f);
+  const std::vector<LabelRequest> requests = {{0, size}, {1, size}};
+  // Covers the end of the first label but not its body.
+  const std::vector<ScreenBox> panels = {
+      {glm::vec2(130.0f, 0.0f), glm::vec2(300.0f, 300.0f)}};
+  const std::vector<Label> labels = PlaceLabels(requests, bodies, panels);
+  Require(labels.size() == 1 && labels[0].body_index == 1,
+          "only the label clear of the panel is placed");
 }
 
 void TestDatesRoundTrip() {
@@ -117,6 +132,7 @@ void TestQuantitiesAreReadable() {
   Require(FormatDistance(3.844e8) == "384400 km", "Moon distance");
   Require(FormatDistance(1.495978707e11) == "1.000 AU", "Earth distance");
   Require(FormatDuration(27.32 * 86400.0) == "27.3 days", "Moon period");
+  Require(FormatDuration(499.0) == "8.3 min", "light from the Sun");
   Require(FormatRate(1.0) == "Real time", "real time");
   Require(FormatRate(86400.0) == "1 day/s", "one day");
   Require(FormatRate(-30.0 * 86400.0) == "-30 days/s", "reverse");
@@ -136,6 +152,7 @@ int main() {
   failures += RunTest("pick prefers the nearest disc",
                       TestPickPrefersTheNearestDisc);
   failures += RunTest("labels do not overlap", TestLabelsDoNotOverlap);
+  failures += RunTest("labels avoid obstacles", TestLabelsAvoidObstacles);
   failures += RunTest("dates round trip", TestDatesRoundTrip);
   failures += RunTest("quantities are readable", TestQuantitiesAreReadable);
   return failures == 0 ? 0 : 1;

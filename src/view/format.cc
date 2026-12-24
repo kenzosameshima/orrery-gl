@@ -135,6 +135,9 @@ std::string FormatDistance(double meters) {
 }
 
 std::string FormatDuration(double seconds) {
+  if (seconds < 2.0 * kHour) {
+    return Print("%.1f min", seconds / 60.0);
+  }
   if (seconds < 2.0 * kDay) {
     return Print("%.1f h", seconds / kHour);
   }
