@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <exception>
 #include <iostream>
@@ -224,14 +225,16 @@ void TestSolveEccentricAnomalySatisfiesKeplersEquation() {
   }
 }
 
-void TestRotatePerifocalToSimulationWithZeroAnglesMapsXYtoXZ() {
+void TestProgradeOrbitIsCounterclockwiseFromNorth() {
+  // Prograde orbits turn counterclockwise seen from ecliptic north, which is
+  // +Y here, so their angular momentum must point along +Y.
   const orbital_elements::Elements elements{
-      1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-  const glm::dvec3 rotated = orbital_elements::RotatePerifocalToSimulation(
-      glm::dvec3(1.0, 2.0, 0.0), elements);
-  RequireNearRelative(rotated.x, 1.0, 1e-14, "rotated.x");
-  RequireNearRelative(rotated.y, 0.0, 1e-14, "rotated.y");
-  RequireNearRelative(rotated.z, 2.0, 1e-14, "rotated.z");
+      kEarthOrbitMeters, 0.0167, 0.0, 0.0, 102.9, 40.0};
+  const orbital_elements::State state = orbital_elements::StateFromElements(
+      elements, kEarthMass, kSunMass);
+  const glm::dvec3 normal =
+      glm::normalize(glm::cross(state.position_m, state.velocity_mps));
+  RequireNearRelative(normal.y, 1.0, 1e-12, "orbit normal y");
 }
 
 void TestStateFromElementsCircularOrbitMatchesVisViva() {
@@ -329,6 +332,16 @@ void TestCreateGridVerticesFlatWithoutBodies() {
   }
 }
 
+void TestCreateGridVerticesStaysOnPlaneFromBelow() {
+  std::vector<Body> bodies;
+  bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), 1.0, 1408.0);
+  const RenderTransform render_transform;
+  const double depth_m = 10.0 / render_transform.render_units_per_meter;
+  const std::vector<float> vertices = CreateGridVertices(
+      100.0f, 4, bodies, glm::dvec3(0.0, -depth_m, 0.0), render_transform);
+  RequireNearRelative(vertices[1], 10.0, 1e-3, "grid height above camera");
+}
+
 void TestCreateGridVerticesWarpsWithMassiveBody() {
   std::vector<Body> bodies;
   bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), kSunMass, 1408.0);
@@ -358,6 +371,17 @@ void TestCreateGridVerticesWarpsWithMassiveBody() {
   }
 }
 
+void TestApparentRadiusIsTrueScaleUpCloseAndNeverVanishes() {
+  const RenderTransform transform;
+  // Mars seen from Phobos distance is drawn at its real size, well inside
+  // Phobos's 9378 km orbit.
+  RequireNearRelative(transform.ApparentRadius(3.3895e6, 2.0e7),
+                      transform.Length(3.3895e6), 1e-6, "close radius");
+  Require(transform.ApparentRadius(3.3895e6, 4.5e12) >
+              transform.Length(3.3895e6),
+          "a body tens of AU away should be enlarged to stay visible");
+}
+
 void RunTest(const char* name, void (*test)()) {
   test();
   std::cout << "[PASS] " << name << '\n';
@@ -377,8 +401,10 @@ int main() {
             TestNormalizeRadiansWrapsToPositiveRange);
     RunTest("eccentric anomaly satisfies Kepler's equation",
             TestSolveEccentricAnomalySatisfiesKeplersEquation);
-    RunTest("perifocal rotation with zero angles maps XY to XZ",
-            TestRotatePerifocalToSimulationWithZeroAnglesMapsXYtoXZ);
+    RunTest("prograde orbit is counterclockwise from north",
+            TestProgradeOrbitIsCounterclockwiseFromNorth);
+    RunTest("grid stays on its plane when seen from below",
+            TestCreateGridVerticesStaysOnPlaneFromBelow);
     RunTest("circular orbit state matches vis-viva",
             TestStateFromElementsCircularOrbitMatchesVisViva);
     RunTest("eccentric orbit state matches periapsis distance",
@@ -395,6 +421,8 @@ int main() {
             TestCreateGridVerticesFlatWithoutBodies);
     RunTest("grid warps near a massive body",
             TestCreateGridVerticesWarpsWithMassiveBody);
+    RunTest("apparent radius is true scale up close",
+            TestApparentRadiusIsTrueScaleUpCloseAndNeverVanishes);
   } catch (const std::exception& error) {
     std::cerr << "[FAIL] " << error.what() << '\n';
     return 1;

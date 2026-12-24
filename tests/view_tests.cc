@@ -1,0 +1,159 @@
+#include <array>
+#include <vector>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "check.h"
+#include "view/format.h"
+#include "view/orbit_camera.h"
+#include "view/screen_layout.h"
+
+namespace {
+
+const std::array<glm::dvec3, 2> kTwoBodies = {glm::dvec3(0.0),
+                                              glm::dvec3(1.0e12, 0.0, 0.0)};
+
+void TestCameraFollowsItsBody() {
+  OrbitCamera camera(0, 1.0e6, 1.0e7);
+  camera.Update(kTwoBodies, 0.0);
+  RequireNear(glm::length(camera.Position()), 1.0e7, 1.0, "distance");
+}
+
+void TestCameraFliesToANewBody() {
+  OrbitCamera camera(0, 1.0e6, 1.0e7);
+  camera.Update(kTwoBodies, 0.0);
+  const glm::dvec3 start = camera.Position();
+  camera.FocusOn(1, 1.0e6);
+  camera.Update(kTwoBodies, 0.0);
+  RequireNear(glm::distance(camera.Position(), start), 0.0, 1.0,
+              "flight starts where the camera was");
+  camera.Update(kTwoBodies, 1.0);
+  Require(glm::distance(camera.Position(), kTwoBodies[0]) > 1.0e11 &&
+              glm::distance(camera.Position(), kTwoBodies[1]) > 1.0e11,
+          "midway the camera should have pulled back from both bodies");
+  camera.Update(kTwoBodies, 10.0);
+  RequireNear(glm::distance(camera.Position(), kTwoBodies[1]), 5.0e6, 1.0,
+              "flight ends framing the new body");
+}
+
+void TestCameraNeverEntersItsBody() {
+  OrbitCamera camera(0, 1.0e6, 1.0e7);
+  camera.Zoom(1000.0);
+  camera.Update(kTwoBodies, 0.0);
+  Require(glm::length(camera.Position()) > 1.0e6, "camera is above ground");
+}
+
+std::vector<ScreenBody> Project(const std::vector<Sphere>& spheres) {
+  // Looking along -Z with a 90 degree field of view in a square viewport.
+  return ProjectBodies(
+      spheres, glm::mat4(1.0f),
+      glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 100.0f),
+      glm::vec2(200.0f));
+}
+
+void TestProjectsToPixels() {
+  const std::vector<ScreenBody> bodies =
+      Project({{glm::dvec3(5.0, 5.0, -10.0), 1.0},
+               {glm::dvec3(0.0, 0.0, 10.0), 1.0}});
+  RequireNear(bodies[0].center.x, 150.0, 1e-3, "x grows rightwards");
+  RequireNear(bodies[0].center.y, 50.0, 1e-3, "y grows downwards");
+  RequireNear(bodies[0].radius_pixels, 10.0, 1e-3, "radius");
+  Require(bodies[0].visible, "body in front is visible");
+  Require(!bodies[1].visible, "body behind the camera is not");
+}
+
+void TestBodyBehindAnotherIsHidden() {
+  const std::vector<ScreenBody> bodies =
+      Project({{glm::dvec3(0.0, 0.0, -10.0), 2.0},
+               {glm::dvec3(0.5, 0.0, -20.0), 0.5}});
+  Require(bodies[0].visible, "front body is visible");
+  Require(!bodies[1].visible, "occluded body is hidden");
+}
+
+void TestPickPrefersTheNearestDisc() {
+  const std::vector<ScreenBody> bodies = {
+      {glm::vec2(100.0f), 50.0f, 20.0, true},
+      {glm::vec2(110.0f, 100.0f), 5.0f, 10.0, true},
+      {glm::vec2(300.0f), 1.0f, 30.0, true},
+      {glm::vec2(400.0f), 50.0f, 1.0, false}};
+  Require(PickBody(bodies, glm::vec2(110.0f, 100.0f)) == 1,
+          "a moon in front of its planet is picked");
+  Require(PickBody(bodies, glm::vec2(70.0f, 100.0f)) == 0, "planet disc");
+  Require(PickBody(bodies, glm::vec2(305.0f, 300.0f)) == 2,
+          "a dot can be clicked slightly off");
+  Require(!PickBody(bodies, glm::vec2(400.0f)), "hidden bodies are ignored");
+  Require(!PickBody(bodies, glm::vec2(0.0f, 300.0f)), "empty space");
+}
+
+void TestLabelsDoNotOverlap() {
+  const std::vector<ScreenBody> bodies = {
+      {glm::vec2(100.0f), 1.0f, 1.0, true},
+      {glm::vec2(104.0f, 100.0f), 1.0f, 1.0, true},
+      {glm::vec2(100.0f, 200.0f), 1.0f, 1.0, true}};
+  const glm::vec2 size(40.0f, 12.0f);
+  const std::vector<LabelRequest> requests = {{1, size}, {0, size}, {2, size}};
+  const std::vector<Label> labels = PlaceLabels(requests, bodies, {});
+  Require(labels.size() == 2, "the crowded label is dropped");
+  Require(labels[0].body_index == 1 && labels[1].body_index == 2,
+          "earlier requests win");
+}
+
+void TestLabelsAvoidObstacles() {
+  std::vector<ScreenBody> bodies(2);
+  bodies[0].center = glm::vec2(100.0f, 100.0f);
+  bodies[1].center = glm::vec2(400.0f, 100.0f);
+  bodies[0].visible = bodies[1].visible = true;
+  const glm::vec2 size(40.0f, 10.0f);
+  const std::vector<LabelRequest> requests = {{0, size}, {1, size}};
+  // Covers the end of the first label but not its body.
+  const std::vector<ScreenBox> panels = {
+      {glm::vec2(130.0f, 0.0f), glm::vec2(300.0f, 300.0f)}};
+  const std::vector<Label> labels = PlaceLabels(requests, bodies, panels);
+  Require(labels.size() == 1 && labels[0].body_index == 1,
+          "only the label clear of the panel is placed");
+}
+
+void TestDatesRoundTrip() {
+  Require(FormatUtc(1767225600.0) == "2026-01-01 00:00:00", "format");
+  Require(FormatUtc(-1.0) == "1969-12-31 23:59:59", "before 1970");
+  RequireNear(ParseUtc("2026-01-01").value_or(0.0), 1767225600.0, 0.0, "date");
+  RequireNear(ParseUtc("2000-01-01 12:00").value_or(0.0), 946728000.0, 0.0,
+              "date and time");
+  RequireNear(ParseUtc("1969-12-31 23:59:59").value_or(0.0), -1.0, 0.0,
+              "seconds");
+  for (const char* invalid : {"", "2026", "2026-02-30", "2026-01-01 25:00",
+                              "2026-01-01x", "2026-01-01 10:00:00 "}) {
+    Require(!ParseUtc(invalid), std::string("should reject: ") + invalid);
+  }
+}
+
+void TestQuantitiesAreReadable() {
+  Require(FormatDistance(3.844e8) == "384400 km", "Moon distance");
+  Require(FormatDistance(1.495978707e11) == "1.000 AU", "Earth distance");
+  Require(FormatDuration(27.32 * 86400.0) == "27.3 days", "Moon period");
+  Require(FormatDuration(499.0) == "8.3 min", "light from the Sun");
+  Require(FormatRate(1.0) == "Real time", "real time");
+  Require(FormatRate(86400.0) == "1 day/s", "one day");
+  Require(FormatRate(-30.0 * 86400.0) == "-30 days/s", "reverse");
+}
+
+}  // namespace
+
+int main() {
+  int failures = 0;
+  failures += RunTest("camera follows its body", TestCameraFollowsItsBody);
+  failures += RunTest("camera flies to a new body", TestCameraFliesToANewBody);
+  failures += RunTest("camera never enters its body",
+                      TestCameraNeverEntersItsBody);
+  failures += RunTest("projects to pixels", TestProjectsToPixels);
+  failures += RunTest("body behind another is hidden",
+                      TestBodyBehindAnotherIsHidden);
+  failures += RunTest("pick prefers the nearest disc",
+                      TestPickPrefersTheNearestDisc);
+  failures += RunTest("labels do not overlap", TestLabelsDoNotOverlap);
+  failures += RunTest("labels avoid obstacles", TestLabelsAvoidObstacles);
+  failures += RunTest("dates round trip", TestDatesRoundTrip);
+  failures += RunTest("quantities are readable", TestQuantitiesAreReadable);
+  return failures == 0 ? 0 : 1;
+}

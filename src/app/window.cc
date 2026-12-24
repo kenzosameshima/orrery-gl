@@ -8,7 +8,13 @@ GLFWwindow* InitializeGlfw() {
     return nullptr;
   }
 
-  GLFWwindow* window = glfwCreateWindow(800, 600, "3D_TEST", nullptr, nullptr);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+  glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+  glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+
+  glfwWindowHint(GLFW_SAMPLES, 4);
+  GLFWwindow* window = glfwCreateWindow(1280, 720, "Orrery-GL", nullptr, nullptr);
   if (window == nullptr) {
     std::cerr << "Failed to create GLFW window." << std::endl;
     glfwTerminate();
@@ -26,7 +32,6 @@ GLFWwindow* InitializeGlfw() {
   }
 
   glEnable(GL_DEPTH_TEST);
-  glViewport(0, 0, 800, 600);
   glEnable(GL_BLEND);
   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
   return window;

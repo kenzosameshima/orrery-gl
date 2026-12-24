@@ -27,6 +27,23 @@ struct State {
 [[nodiscard]] double SolveEccentricAnomaly(double mean_anomaly_radians,
                                            double eccentricity);
 
+// Position on an ellipse, with +X toward periapsis and +Z along the orbit
+// normal.
+[[nodiscard]] glm::dvec3 PerifocalPosition(double semi_major_axis_m,
+                                           double eccentricity,
+                                           double eccentric_anomaly);
+
+// Rotation out of a plane given by its ascending node and inclination, after
+// turning by `argument` within that plane. Serves orbits (argument of
+// periapsis) and spinning bodies (prime meridian angle) alike.
+[[nodiscard]] glm::dmat3 RotationFromNodeAngles(double node_degrees,
+                                                double inclination_degrees,
+                                                double argument_degrees);
+
+// Ecliptic (x, y, z) to simulation (x, z, -y): ecliptic north is +Y, and Z is
+// negated to keep the frame right-handed.
+[[nodiscard]] glm::dvec3 EclipticToSimulation(const glm::dvec3& ecliptic);
+
 [[nodiscard]] glm::dvec3 RotatePerifocalToSimulation(
     const glm::dvec3& vector, const Elements& elements);
 

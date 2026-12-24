@@ -1,6 +1,8 @@
 #ifndef ORRERY_GL_INCLUDE_RENDER_RENDER_TRANSFORM_H_
 #define ORRERY_GL_INCLUDE_RENDER_RENDER_TRANSFORM_H_
 
+#include <algorithm>
+
 #include <glm/glm.hpp>
 
 #include "physics/physics_config.h"
@@ -18,6 +20,13 @@ struct RenderTransform {
   [[nodiscard]] glm::dvec3 RenderToPhysicsOffset(
       const glm::vec3& render_offset) const {
     return glm::dvec3(render_offset) / render_units_per_meter;
+  }
+
+  // True-scale radius in render units, enlarged only as far as needed to keep
+  // a distant body visible as a dot.
+  [[nodiscard]] float ApparentRadius(double radius_m, double distance_m) const {
+    constexpr double kMinimumAngularRadius = 0.0015;
+    return Length(std::max(radius_m, distance_m * kMinimumAngularRadius));
   }
 
   [[nodiscard]] float Length(double meters) const {

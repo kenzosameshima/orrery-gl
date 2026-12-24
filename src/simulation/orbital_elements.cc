@@ -38,31 +38,56 @@ double SolveEccentricAnomaly(double mean_anomaly_radians,
   return eccentric_anomaly;
 }
 
-glm::dvec3 RotatePerifocalToSimulation(const glm::dvec3& vector,
-                                       const Elements& elements) {
-  const double inclination = DegreesToRadians(elements.inclination_degrees);
-  const double ascending_node =
-      DegreesToRadians(elements.longitude_of_ascending_node_degrees);
-  const double argument_of_periapsis =
-      DegreesToRadians(elements.argument_of_periapsis_degrees);
+glm::dvec3 PerifocalPosition(double semi_major_axis_m,
+                             double eccentricity,
+                             double eccentric_anomaly) {
+  return glm::dvec3(
+      semi_major_axis_m * (std::cos(eccentric_anomaly) - eccentricity),
+      semi_major_axis_m * std::sqrt(1.0 - eccentricity * eccentricity) *
+          std::sin(eccentric_anomaly),
+      0.0);
+}
 
-  const double cos_node = std::cos(ascending_node);
-  const double sin_node = std::sin(ascending_node);
-  const double cos_arg = std::cos(argument_of_periapsis);
-  const double sin_arg = std::sin(argument_of_periapsis);
+glm::dmat3 RotationFromNodeAngles(double node_degrees,
+                                  double inclination_degrees,
+                                  double argument_degrees) {
+  const double node = DegreesToRadians(node_degrees);
+  const double inclination = DegreesToRadians(inclination_degrees);
+  const double argument = DegreesToRadians(argument_degrees);
+
+  const double cos_node = std::cos(node);
+  const double sin_node = std::sin(node);
+  const double cos_arg = std::cos(argument);
+  const double sin_arg = std::sin(argument);
   const double cos_inc = std::cos(inclination);
   const double sin_inc = std::sin(inclination);
 
-  const double standard_x =
-      (cos_node * cos_arg - sin_node * sin_arg * cos_inc) * vector.x +
-      (-cos_node * sin_arg - sin_node * cos_arg * cos_inc) * vector.y;
-  const double standard_y =
-      (sin_node * cos_arg + cos_node * sin_arg * cos_inc) * vector.x +
-      (-sin_node * sin_arg + cos_node * cos_arg * cos_inc) * vector.y;
-  const double standard_z =
-      (sin_arg * sin_inc) * vector.x + (cos_arg * sin_inc) * vector.y;
+  // Columns are the images of +X, +Y and +Z.
+  return glm::dmat3(
+      cos_node * cos_arg - sin_node * sin_arg * cos_inc,
+      sin_node * cos_arg + cos_node * sin_arg * cos_inc,
+      sin_arg * sin_inc,
 
-  return glm::dvec3(standard_x, standard_z, standard_y);
+      -cos_node * sin_arg - sin_node * cos_arg * cos_inc,
+      -sin_node * sin_arg + cos_node * cos_arg * cos_inc,
+      cos_arg * sin_inc,
+
+      sin_node * sin_inc,
+      -cos_node * sin_inc,
+      cos_inc);
+}
+
+glm::dvec3 EclipticToSimulation(const glm::dvec3& ecliptic) {
+  return glm::dvec3(ecliptic.x, ecliptic.z, -ecliptic.y);
+}
+
+glm::dvec3 RotatePerifocalToSimulation(const glm::dvec3& vector,
+                                       const Elements& elements) {
+  return EclipticToSimulation(
+      RotationFromNodeAngles(elements.longitude_of_ascending_node_degrees,
+                             elements.inclination_degrees,
+                             elements.argument_of_periapsis_degrees) *
+      vector);
 }
 
 State StateFromElements(const Elements& elements,
@@ -80,9 +105,9 @@ State StateFromElements(const Elements& elements,
   const double eccentricity_factor =
       std::sqrt(1.0 - elements.eccentricity * elements.eccentricity);
 
-  const glm::dvec3 position_perifocal(
-      elements.semi_major_axis_m * (cos_e - elements.eccentricity),
-      elements.semi_major_axis_m * eccentricity_factor * sin_e, 0.0);
+  const glm::dvec3 position_perifocal =
+      PerifocalPosition(elements.semi_major_axis_m, elements.eccentricity,
+                        eccentric_anomaly);
   const double velocity_scale =
       std::sqrt(mu * elements.semi_major_axis_m) / radius_m;
   const glm::dvec3 velocity_perifocal(

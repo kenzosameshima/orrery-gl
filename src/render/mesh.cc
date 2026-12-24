@@ -176,7 +176,7 @@ std::vector<float> CreateGridVertices(
     const float displacement_render_units =
         render_transform.Length(total_displacement_m) *
         render_config::kGridDisplacementScale;
-    vertices[i + 1] = displacement_render_units - std::abs(y);
+    vertices[i + 1] = y + displacement_render_units;
   }
 
   return vertices;
