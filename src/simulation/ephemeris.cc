@@ -43,11 +43,13 @@ struct ShapeDrift {
   double inclination = 0.0;
 };
 
-// Adds amplitude * sin(phase + rate * T) to the mean longitude.
-struct LongitudeTerm {
+// Adds amplitude * sin(phase + rate * T) to the mean longitude, and scales the
+// orbit by 1 - distance_fraction * cos(phase + rate * T).
+struct PeriodicTerm {
   double amplitude;
   double phase;
   double rate;
+  double distance_fraction = 0.0;
 };
 
 // Mean elements at J2000 with rates per Julian century. All angles are in
@@ -63,7 +65,7 @@ struct MeanOrbit {
   AngleRates rates;
   ReferencePlane plane = {};
   ShapeDrift drift = {};
-  std::vector<LongitudeTerm> terms = {};
+  std::vector<PeriodicTerm> terms = {};
 };
 
 std::vector<MeanOrbit> OrbitTable() {
@@ -116,12 +118,13 @@ std::vector<MeanOrbit> OrbitTable() {
       // moon or, for Iapetus, the Laplace plane of the JPL SSD satellite
       // elements table.
 
-      // DE441. Terms: evection, variation and annual equation.
+      // DE441. Terms: evection, variation and annual equation. The first two
+      // also change the distance, by up to 1.7 percent together.
       {"Moon", 384417.4, 0.054813, 5.14632, 125.05864, 83.37953, 218.32064,
        {-1935.5914, 4067.538, 481266.47494}, {},
        {},
-       {{1.2522, 100.7095, 413335.5219},
-        {0.5807, 235.6166, 890534.5871},
+       {{1.2522, 100.7095, 413335.5219, 0.010093},
+        {0.5807, 235.6166, 890534.5871, 0.007366},
         {0.1846, 177.5818, 35998.5767}}},
 
       // MAR099.
@@ -224,8 +227,12 @@ const MeanOrbit& OrbitOf(std::size_t body) {
   return orbits.at(body);
 }
 
-double TermDegrees(const LongitudeTerm& term, double centuries) {
-  return term.amplitude * std::sin(orbital_elements::DegreesToRadians(term.phase + term.rate * centuries));
+double TermRadians(const PeriodicTerm& term, double centuries) {
+  return orbital_elements::DegreesToRadians(term.phase + term.rate * centuries);
+}
+
+double TermDegrees(const PeriodicTerm& term, double centuries) {
+  return term.amplitude * std::sin(TermRadians(term, centuries));
 }
 
 // The Keplerian ellipse a body is on at one instant.
@@ -252,14 +259,16 @@ Ellipse EllipseAt(const MeanOrbit& orbit, double seconds_since_j2000) {
   const double node = orbit.node + orbit.rates.node * centuries;
   const double periapsis = orbit.longitude_of_periapsis + orbit.rates.periapsis * centuries;
   double mean_longitude = orbit.mean_longitude + orbit.rates.mean_longitude * centuries;
-  for (const LongitudeTerm& term : orbit.terms) {
+  double scale = 1.0;
+  for (const PeriodicTerm& term : orbit.terms) {
     mean_longitude += TermDegrees(term, centuries);
+    scale -= term.distance_fraction * std::cos(TermRadians(term, centuries));
   }
 
   const double mean_anomaly =
       orbital_elements::NormalizeRadians(orbital_elements::DegreesToRadians(mean_longitude - periapsis));
   return {
-      (orbit.semi_major_axis_km + orbit.drift.semi_major_axis_km * drift_centuries) * 1000.0,
+      (orbit.semi_major_axis_km + orbit.drift.semi_major_axis_km * drift_centuries) * scale * 1000.0,
       eccentricity,
       orbital_elements::SolveEccentricAnomaly(mean_anomaly, eccentricity),
       orbital_elements::RotationFromNodeAngles(orbit.plane.node, orbit.plane.inclination, 0.0) *
@@ -278,7 +287,7 @@ glm::dvec3 RelativePosition(std::size_t body, double seconds_since_j2000) {
 double SlowLibrationDegrees(const MeanOrbit& orbit, double seconds_since_j2000) {
   constexpr double kSlowOrbitCount = 1000.0;
   double degrees = 0.0;
-  for (const LongitudeTerm& term : orbit.terms) {
+  for (const PeriodicTerm& term : orbit.terms) {
     if (std::abs(term.rate) * kSlowOrbitCount < orbit.rates.mean_longitude) {
       degrees += TermDegrees(term, seconds_since_j2000 / kSecondsPerCentury);
     }
