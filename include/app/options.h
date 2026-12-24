@@ -1,6 +1,7 @@
 #ifndef ORRERY_GL_INCLUDE_APP_OPTIONS_H_
 #define ORRERY_GL_INCLUDE_APP_OPTIONS_H_
 
+#include <filesystem>
 #include <optional>
 #include <string>
 
@@ -17,6 +18,8 @@ struct Options {
   std::optional<double> unix_seconds;
   // When set, renders a few frames, writes a PNG here and exits.
   std::string screenshot_path;
+  // Where the program was started from; assets live beside it.
+  std::filesystem::path executable_directory;
 };
 
 // Prints usage to stderr and returns nullopt when the arguments are invalid.
