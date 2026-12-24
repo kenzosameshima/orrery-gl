@@ -102,6 +102,7 @@ file(GLOB CORE_SOURCES CONFIGURE_DEPENDS
 add_library(orrery_core STATIC
   ${CORE_SOURCES}
   "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/sky_frame.cc"
 )
 target_include_directories(orrery_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -113,7 +114,9 @@ file(GLOB APP_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/render/*.cc"
 )
-list(REMOVE_ITEM APP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc")
+list(REMOVE_ITEM APP_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/mesh.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/render/sky_frame.cc")
 add_executable(orrery_gl ${APP_SOURCES})
 set_target_properties(orrery_gl PROPERTIES OUTPUT_NAME "orrery-gl")
 target_link_libraries(orrery_gl PRIVATE
