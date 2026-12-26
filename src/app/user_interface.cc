@@ -327,7 +327,7 @@ void UserInterface::DrawBodyList(OrbitCamera& camera) {
   ImGui::EndChild();
   EndPanel();
 
-  if (submitted && first_match) {
+  if (submitted && !query.empty() && first_match) {
     chosen = first_match;
     search_.fill('\0');
   }
