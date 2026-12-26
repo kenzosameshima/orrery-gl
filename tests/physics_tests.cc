@@ -45,7 +45,8 @@ void RequireNearRelative(double actual,
                          const std::string& label) {
   const double scale = std::max(1.0, std::abs(expected));
   const double error = std::abs(actual - expected);
-  if (error > relative_tolerance * scale) {
+  // Written so that NaN fails too.
+  if (!(error <= relative_tolerance * scale)) {
     std::ostringstream stream;
     stream << label << ": expected " << expected << ", got " << actual
            << ", relative error " << (error / scale);
@@ -188,6 +189,58 @@ void TestFixedTimestepQuantizesFrameDelta() {
           physics_config::kFixedPhysicsStepSeconds,
       1e-14,
       "fixed timestep should advance by whole physics quanta at 60 FPS");
+}
+
+void TestMasslessBodyFallsLikeAnyOther() {
+  PhysicsEngine engine;
+  std::vector<Body> bodies = MakeTwoBodyOrbit();
+  bodies[1].mass = 0.0;
+  bodies[1].RecomputeRadius();
+  static_cast<void>(engine.Step(bodies, false, 0.01));
+
+  const double expected = physics_config::kEffectiveGravitationalConstant *
+                          kSunMass / (kEarthOrbitMeters * kEarthOrbitMeters);
+  RequireNearRelative(glm::length(bodies[1].acceleration) / expected, 1.0, 1e-4,
+                      "acceleration of a massless body");
+  Require(glm::length(bodies[0].acceleration) == 0.0,
+          "a massless body should not pull");
+}
+
+void TestStepsBeyondTheFrameLimitAreDropped() {
+  PhysicsEngine engine;
+  std::vector<Body> bodies;
+  bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), kEarthMass, 5515.0);
+
+  constexpr double kLongestFrame =
+      physics_config::kMaxFixedPhysicsStepsPerFrame *
+      physics_config::kFixedPhysicsStepSeconds;
+  // The second one overflows an int count of steps.
+  for (const double stall_seconds : {100.0, 1.0e9}) {
+    RequireNearRelative(engine.Step(bodies, false, stall_seconds),
+                        kLongestFrame, 1e-14, "simulated time after a stall");
+    Require(engine.Step(bodies, false, 0.0) == 0.0,
+            "a stall should not leave steps for later frames");
+  }
+}
+
+void TestMergePreservesVolume() {
+  PhysicsEngine engine;
+  // Both radii that follow from the density and radii set by hand.
+  for (const double radius : {0.0, 10.0}) {
+    std::vector<Body> bodies;
+    bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), 4.0e6, 1000.0,
+                        radius);
+    bodies.emplace_back(glm::dvec3(1.0, 0.0, 0.0), glm::dvec3(0.0), 8.0e6,
+                        8000.0, 0.5 * radius);
+    const auto cube = [](double value) { return value * value * value; };
+    const double expected =
+        cube(bodies[0].physical_radius_m) + cube(bodies[1].physical_radius_m);
+
+    static_cast<void>(engine.Step(bodies, false, 0.01));
+    Require(bodies.size() == 1, "overlapping bodies should merge");
+    RequireNearRelative(cube(bodies[0].physical_radius_m), expected, 1e-12,
+                        "cubed radius of the merged body");
+  }
 }
 
 void TestDegreesToRadiansConversion() {
@@ -396,6 +449,11 @@ int main() {
     RunTest("collision merge conserves momentum",
             TestCollisionMergesBodiesAndConservesMomentum);
     RunTest("fixed timestep quantization", TestFixedTimestepQuantizesFrameDelta);
+    RunTest("massless body falls like any other",
+            TestMasslessBodyFallsLikeAnyOther);
+    RunTest("steps beyond the frame limit are dropped",
+            TestStepsBeyondTheFrameLimitAreDropped);
+    RunTest("merge preserves volume", TestMergePreservesVolume);
     RunTest("degrees to radians conversion", TestDegreesToRadiansConversion);
     RunTest("normalize radians wraps to positive range",
             TestNormalizeRadiansWrapsToPositiveRange);

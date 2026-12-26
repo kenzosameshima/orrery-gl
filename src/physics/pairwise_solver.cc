@@ -32,18 +32,14 @@ void PhysicsEngine::ComputePairwiseAccelerations(
           distance * distance +
           physics_config::kGravitationalSoftening *
               physics_config::kGravitationalSoftening;
-      const double force =
-          (physics_config::kEffectiveGravitationalConstant * body_i.mass *
-           body_j.mass) /
-          softened_distance_squared;
+      // Per unit of mass, so that massless bodies need no division by zero.
+      const glm::dvec3 pull =
+          direction_normalized *
+          (physics_config::kEffectiveGravitationalConstant /
+           softened_distance_squared);
 
-      const glm::dvec3 acceleration_i =
-          direction_normalized * (force / body_i.mass);
-      const glm::dvec3 acceleration_j =
-          -direction_normalized * (force / body_j.mass);
-
-      out_accelerations[i] += acceleration_i;
-      out_accelerations[j] += acceleration_j;
+      out_accelerations[i] += pull * body_j.mass;
+      out_accelerations[j] -= pull * body_i.mass;
     }
   }
 }
