@@ -1,0 +1,87 @@
+name: Release
+
+# A version tag builds the packages and leaves them in a draft release, which
+# only becomes public by hand. Pull requests that change this file build the
+# packages without a release.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          # The oldest Ubuntu available, because the program needs a glibc at
+          # least as new as the one it was built with.
+          - os: ubuntu-22.04
+            name: orrery-gl-linux-x64
+            archive: orrery-gl-linux-x64.tar.gz
+            tar: czf orrery-gl-linux-x64.tar.gz
+          - os: windows-latest
+            name: orrery-gl-windows-x64
+            archive: orrery-gl-windows-x64.zip
+            tar: cf orrery-gl-windows-x64.zip --format=zip
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Only what GLFW needs to build. GLFW, GLEW and GLM are downloaded and
+      # linked statically, so users do not have to install them.
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl-dev libwayland-dev libxkbcommon-dev xorg-dev
+      # The runtime library is static too: Windows does not come with it.
+      - name: Configure
+        run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          -DUSE_MSVC_RUNTIME_LIBRARY_DLL=OFF
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        run: |
+          cmake --install build --config Release --prefix "${{ matrix.name }}"
+          mkdir "${{ matrix.name }}/licenses"
+          cp LICENSE "${{ matrix.name }}/licenses/orrery-gl.txt"
+          cp build/_deps/glfw-src/LICENSE.md "${{ matrix.name }}/licenses/glfw.txt"
+          cp build/_deps/glew-src/LICENSE.txt "${{ matrix.name }}/licenses/glew.txt"
+          cp build/_deps/glm-src/copying.txt "${{ matrix.name }}/licenses/glm.txt"
+          cp build/_deps/imgui-src/LICENSE.txt "${{ matrix.name }}/licenses/imgui.txt"
+          find "${{ matrix.name }}" | sort
+          cmake -E tar ${{ matrix.tar }} "${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.archive }}
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag
+          --title "Orrery-GL $GITHUB_REF_NAME" --generate-notes
+          orrery-gl-linux-x64.tar.gz orrery-gl-windows-x64.zip
