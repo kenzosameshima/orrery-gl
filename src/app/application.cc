@@ -1,6 +1,7 @@
 #include "app/application.h"
 
 #include <algorithm>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <vector>
@@ -132,8 +133,13 @@ int RunApplication(const Options& options) {
   if (window == nullptr) {
     return 1;
   }
-  const int result =
-      RunLoop(window, ExecutableDirectory() / "assets", options, first_body);
+  int result = 1;
+  try {
+    result =
+        RunLoop(window, ExecutableDirectory() / "assets", options, first_body);
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << std::endl;
+  }
   glfwTerminate();
   return result;
 }
