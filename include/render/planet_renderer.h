@@ -25,6 +25,8 @@ struct PlanetDrawItem {
   // sRGB base color, used where no texture is available.
   glm::vec3 color;
   bool emissive;
+  // Whether the camera orbits this body or is flying to it.
+  bool focused;
 };
 
 // Draws stars, planets and moons with their rings, atmospheres and halos.
@@ -52,9 +54,11 @@ class PlanetRenderer {
 
   // The procedural surface of a body, computed once instead of every frame.
   struct DetailMap {
+    Texture texture;
+    // Empty until the map is first used.
     std::string_view body_name;
-    // Empty when it could not be allocated; the body then does without.
-    std::optional<Texture> texture;
+    // Of that body in the last frame, or infinite while it is focused.
+    float angular_radius = 0.0f;
     // The map is usable once every row has been rendered.
     int rows_done = 0;
   };
@@ -63,8 +67,8 @@ class PlanetRenderer {
   [[nodiscard]] const Texture* FindSurface(std::string_view name) const;
   [[nodiscard]] const Texture* FindDetail(std::string_view name) const;
 
-  // Renders some more rows of the maps of nearby bodies and frees the maps of
-  // distant ones.
+  // Renders some more rows of the maps of the focused body and nearby ones,
+  // which take over the maps of distant ones.
   void UpdateDetailMaps(std::span<const PlanetDrawItem> items);
   void RenderDetailRows(const PlanetDrawItem& item, DetailMap& map) const;
   void DrawSurface(const PlanetDrawItem& item, const glm::vec3& sun_position) const;

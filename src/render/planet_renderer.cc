@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <string>
+#include <utility>
 
 #include <GL/glew.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -39,12 +41,18 @@ constexpr float kDetailedAngularRadius = 0.01f;
 // noise spans about 6 texels at this size.
 constexpr int kDetailMapHeight = 2048;
 constexpr float kDetailMapAngularRadius = 0.05f;
-// Lower, so that a body near the threshold does not come and go.
+// Below this a body may lose its map. Lower, so that a body near the threshold
+// does not come and go.
 constexpr float kDetailMapReleaseAngularRadius = 0.025f;
+// Allocated once, because it can take 100 ms. One is for the focused body and
+// one for a neighbor, such as Charon next to Pluto, or the previous body.
+constexpr int kDetailMaps = 2;
 // Rows rendered per frame, per unit of angular radius. Spreading the work
 // avoids a stall, but the closer the body, the more each frame without the map
 // costs.
 constexpr float kDetailRowsPerAngularRadius = 640.0f;
+// Enough to finish during the flight to a body, which is still small then.
+constexpr int kDetailMinimumRows = 32;
 
 struct AtmosphereStyle {
   std::string_view name;
@@ -548,6 +556,12 @@ PlanetRenderer::PlanetRenderer(const std::filesystem::path& texture_dir)
   GLint max_size = 0;
   glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size);
   detail_height_ = std::min(kDetailMapHeight, max_size / 2);
+  for (int i = 0; i < kDetailMaps; ++i) {
+    // Without a map, bodies just draw more slowly.
+    if (auto texture = Texture::CreateRenderTarget(2 * detail_height_, detail_height_)) {
+      details_.push_back({std::move(*texture), {}});
+    }
+  }
 }
 
 const Texture* PlanetRenderer::FindSurface(std::string_view name) const {
@@ -562,7 +576,7 @@ const Texture* PlanetRenderer::FindSurface(std::string_view name) const {
 const Texture* PlanetRenderer::FindDetail(std::string_view name) const {
   for (const DetailMap& map : details_) {
     if (map.body_name == name) {
-      return map.rows_done == detail_height_ ? &*map.texture : nullptr;
+      return map.rows_done == detail_height_ ? &map.texture : nullptr;
     }
   }
   return nullptr;
@@ -577,16 +591,18 @@ void PlanetRenderer::UpdateDetailMaps(std::span<const PlanetDrawItem> items) {
     auto map = std::find_if(details_.begin(), details_.end(),
                             [&item](const DetailMap& candidate) { return candidate.body_name == item.name; });
     if (map == details_.end()) {
-      if (angular_radius < kDetailMapAngularRadius) {
+      if (!item.focused && angular_radius < kDetailMapAngularRadius) {
         continue;
       }
-      details_.push_back({item.name, Texture::CreateRenderTarget(2 * detail_height_, detail_height_)});
-      map = std::prev(details_.end());
-    } else if (angular_radius < kDetailMapReleaseAngularRadius) {
-      details_.erase(map);
-      continue;
+      map = std::ranges::min_element(details_, {}, &DetailMap::angular_radius);
+      if (map == details_.end() || (!item.focused && map->angular_radius >= kDetailMapReleaseAngularRadius)) {
+        continue;
+      }
+      map->body_name = item.name;
+      map->rows_done = 0;
     }
-    if (map->texture && map->rows_done < detail_height_) {
+    map->angular_radius = item.focused ? std::numeric_limits<float>::infinity() : angular_radius;
+    if (map->rows_done < detail_height_) {
       RenderDetailRows(item, *map);
     }
   }
@@ -598,12 +614,13 @@ void PlanetRenderer::RenderDetailRows(const PlanetDrawItem& item, DetailMap& map
   glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &previous_framebuffer);
   glGetIntegerv(GL_VIEWPORT, previous_viewport);
 
-  const int rows = std::min(static_cast<int>(std::ceil(kDetailRowsPerAngularRadius * AngularRadius(item))),
-                            detail_height_ - map.rows_done);
+  const int rows = std::min(
+      std::max(kDetailMinimumRows, static_cast<int>(std::ceil(kDetailRowsPerAngularRadius * AngularRadius(item)))),
+      detail_height_ - map.rows_done);
   GLuint framebuffer = 0;
   glGenFramebuffers(1, &framebuffer);
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
-  glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, map.texture->Id(), 0);
+  glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, map.texture.Id(), 0);
   glViewport(0, map.rows_done, 2 * detail_height_, rows);
   detail_program_.Use();
   SetProceduralUniforms(detail_program_, item);
@@ -621,7 +638,7 @@ void PlanetRenderer::RenderDetailRows(const PlanetDrawItem& item, DetailMap& map
 
   map.rows_done += rows;
   if (map.rows_done == detail_height_) {
-    map.texture->Bind(static_cast<GLuint>(kDetailUnit));
+    map.texture.Bind(static_cast<GLuint>(kDetailUnit));
     glGenerateMipmap(GL_TEXTURE_2D);
   }
 }

@@ -81,7 +81,7 @@ Scene BuildScene(const std::vector<glm::dvec3>& positions_m,
         {body.name, transform.PositionRelativeToCamera(positions_m[i], eye),
          glm::mat3(ephemeris::Orientation(index, seconds_since_j2000)),
          glm::vec3(equatorial, equatorial, polar), body.color,
-         body.kind == BodyKind::kStar});
+         body.kind == BodyKind::kStar, index == camera.FocusedBody()});
     spheres.push_back({relative_m, body.equatorial_radius_m});
 
     if (!display.orbits || body.parent_index < 0) {
