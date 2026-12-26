@@ -169,6 +169,7 @@ void UserInterface::BeginFrame(OrbitCamera& camera, SimClock& clock) {
     }
     if (ImGui::IsKeyPressed(ImGuiKey_N, false)) {
       clock.ReturnToNow();
+      date_invalid_ = false;
     }
     if (ImGui::IsKeyPressed(ImGuiKey_O, false)) {
       display_.orbits = !display_.orbits;
@@ -204,7 +205,9 @@ void UserInterface::Draw(const Scene& scene,
     const std::optional<int> hovered = PickBody(scene.screen_bodies, cursor);
     if (hovered) {
       ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+      // A press that began on a panel is not a click on the scene.
       if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+          !io.MouseDownOwned[ImGuiMouseButton_Left] &&
           drag_distance_ <= kClickSlackPixels &&
           *hovered != camera.FocusedBody()) {
         Focus(camera, *hovered);
@@ -413,6 +416,7 @@ void UserInterface::DrawTimeBar(SimClock& clock) {
   ImGui::SameLine();
   if (ImGui::Button("Now")) {
     clock.ReturnToNow();
+    date_invalid_ = false;
   }
   ImGui::SetItemTooltip("Back to the current instant (N)");
   ImGui::SameLine();
