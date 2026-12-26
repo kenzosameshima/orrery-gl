@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include <glm/gtc/constants.hpp>
+
 bool PhysicsEngine::BodiesOverlap(const Body& first, const Body& second) {
   const double collision_distance =
       first.physical_radius_m + second.physical_radius_m;
@@ -19,20 +21,21 @@ Body PhysicsEngine::MergeBodies(const Body& first, const Body& second) {
     return first;
   }
 
+  const auto volume = [](const Body& body) {
+    return 4.0 / 3.0 * glm::pi<double>() * body.physical_radius_m *
+           body.physical_radius_m * body.physical_radius_m;
+  };
   Body merged(
       (first.position * first.mass + second.position * second.mass) /
           combined_mass,
       (first.velocity * first.mass + second.velocity * second.mass) /
           combined_mass,
       combined_mass,
-      (first.density * first.mass + second.density * second.mass) /
-          combined_mass);
+      combined_mass / (volume(first) + volume(second)));
   merged.acceleration =
       (first.acceleration * first.mass + second.acceleration * second.mass) /
       combined_mass;
   merged.initializing = first.initializing && second.initializing;
-  merged.radius_from_density = true;
-  merged.RecomputeRadius();
   return merged;
 }
 
