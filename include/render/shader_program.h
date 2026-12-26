@@ -26,6 +26,7 @@ class Shader {
 class Program {
  public:
   Program() = default;
+  // Throws std::runtime_error when the driver rejects the source.
   Program(const char* vertex_source, const char* fragment_source);
 
   Program(const Program&) = delete;
@@ -39,7 +40,6 @@ class Program {
   void Use() const;
 
   [[nodiscard]] GLint Uniform(const char* name) const;
-  [[nodiscard]] bool IsValid() const;
 
  private:
   GLuint id_ = 0;
