@@ -62,6 +62,9 @@ Checked against Horizons vectors at 8 dates from 1950 to 2050:
 | Dwarf planets | 0.27° | 0.38° |
 | Moons | 0.68° (Hyperion) | up to 6.8° (Phobos in 1950) |
 
+The tests hold every body to these limits at two or more dates, though none
+before 2000 for the moons.
+
 The interface says so when the date is outside 2000-2050. Rotation follows the
 IAU models. Where nothing has been measured, such as the poles of Makemake and
 Gonggong, the values are placeholders, marked in `src/simulation/catalog.cc`.
