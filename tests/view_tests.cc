@@ -90,6 +90,13 @@ void TestBodyBehindAnotherIsHidden() {
   Require(!bodies[1].visible, "occluded body is hidden");
 }
 
+void TestPlanetBehindASmallMoonIsVisible() {
+  const std::vector<ScreenBody> bodies =
+      Project({{glm::dvec3(0.0, 0.0, -10.0), 0.5},
+               {glm::dvec3(0.0, 0.0, -100.0), 10.0}});
+  Require(bodies[1].visible, "a planet that shows around a moon is visible");
+}
+
 void TestPickPrefersTheNearestDisc() {
   const std::vector<ScreenBody> bodies = {
       {glm::vec2(100.0f), 50.0f, 20.0, true},
@@ -214,6 +221,8 @@ int main() {
   failures += RunTest("projects to pixels", TestProjectsToPixels);
   failures += RunTest("body behind another is hidden",
                       TestBodyBehindAnotherIsHidden);
+  failures += RunTest("a planet behind a small moon is visible",
+                      TestPlanetBehindASmallMoonIsVisible);
   failures += RunTest("pick prefers the nearest disc",
                       TestPickPrefersTheNearestDisc);
   failures += RunTest("moons too close to their planet are hidden",
