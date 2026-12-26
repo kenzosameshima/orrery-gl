@@ -15,7 +15,10 @@ struct Options {
   std::optional<float> pitch_degrees;
   // Start instant in Unix seconds; defaults to the current time.
   std::optional<double> unix_seconds;
-  // When set, renders a few frames, writes a PNG here and exits.
+  // When not 0, times this many frames, prints the results and exits.
+  int bench_frames = 0;
+  // When set, renders a few frames, writes a PNG here and exits. With
+  // bench_frames it holds the last of those frames.
   std::string screenshot_path;
 };
 
