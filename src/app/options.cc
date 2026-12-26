@@ -15,7 +15,8 @@ constexpr char kUsage[] =
     "  --yaw DEG           camera yaw\n"
     "  --pitch DEG         camera pitch\n"
     "  --unix SECONDS      start instant in Unix time (default: now)\n"
-    "  --screenshot FILE   write a PNG and exit\n";
+    "  --screenshot FILE   write a PNG and exit\n"
+    "  --help              show this message\n";
 
 std::optional<double> ParseNumber(const char* text) {
   char* end = nullptr;
@@ -34,6 +35,10 @@ std::optional<Options> ParseOptions(int argc, char** argv) {
       std::filesystem::absolute(argc > 0 ? argv[0] : "").parent_path();
   for (int i = 1; i < argc; i += 2) {
     const std::string_view flag = argv[i];
+    if (flag == "--help" || flag == "-h") {
+      std::cout << kUsage;
+      std::exit(EXIT_SUCCESS);
+    }
     if (i + 1 >= argc) {
       std::cerr << kUsage;
       return std::nullopt;

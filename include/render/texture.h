@@ -17,6 +17,11 @@ class Texture {
   // too large for the driver.
   [[nodiscard]] static std::optional<Texture> Load(const std::filesystem::path& path, TextureEncoding encoding);
 
+  // Uninitialized half-float RGBA map to render into. Its mipmaps must be
+  // regenerated before it is sampled. Returns nullopt when it does not fit in
+  // video memory.
+  [[nodiscard]] static std::optional<Texture> CreateRenderTarget(int width, int height);
+
   Texture(const Texture&) = delete;
   Texture& operator=(const Texture&) = delete;
 
@@ -26,6 +31,7 @@ class Texture {
   ~Texture();
 
   void Bind(GLuint unit) const;
+  [[nodiscard]] GLuint Id() const;
 
  private:
   Texture();

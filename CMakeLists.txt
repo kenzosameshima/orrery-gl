@@ -184,5 +184,7 @@ foreach(test_source IN LISTS TEST_SOURCES)
   add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
 
+add_test(NAME help_exits_cleanly COMMAND orrery_gl --help)
+
 install(TARGETS orrery_gl RUNTIME DESTINATION bin)
 install(DIRECTORY assets DESTINATION bin)

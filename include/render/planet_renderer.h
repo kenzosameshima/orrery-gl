@@ -50,9 +50,23 @@ class PlanetRenderer {
     std::optional<Texture> texture;
   };
 
+  // The procedural surface of a body, computed once instead of every frame.
+  struct DetailMap {
+    std::string_view body_name;
+    // Empty when it could not be allocated; the body then does without.
+    std::optional<Texture> texture;
+    // The map is usable once every row has been rendered.
+    int rows_done = 0;
+  };
+
   [[nodiscard]] static SphereMesh CreateSphereMesh(int stacks, int sectors);
   [[nodiscard]] const Texture* FindSurface(std::string_view name) const;
+  [[nodiscard]] const Texture* FindDetail(std::string_view name) const;
 
+  // Renders some more rows of the maps of nearby bodies and frees the maps of
+  // distant ones.
+  void UpdateDetailMaps(std::span<const PlanetDrawItem> items);
+  void RenderDetailRows(const PlanetDrawItem& item, DetailMap& map) const;
   void DrawSurface(const PlanetDrawItem& item, const glm::vec3& sun_position) const;
   void DrawRings(const PlanetDrawItem& item, const glm::vec3& sun_position) const;
   void DrawAtmosphere(const PlanetDrawItem& item, const glm::vec3& sun_position) const;
@@ -60,6 +74,7 @@ class PlanetRenderer {
   void DrawSphere(const PlanetDrawItem& item) const;
 
   Program surface_program_;
+  Program detail_program_;
   Program ring_program_;
   Program atmosphere_program_;
   Program halo_program_;
@@ -68,6 +83,8 @@ class PlanetRenderer {
   // Core profile needs a bound VAO even for shader-generated vertices.
   VAO empty_vao_;
   std::vector<SurfaceTexture> surfaces_;
+  std::vector<DetailMap> details_;
+  int detail_height_ = 0;
   std::optional<Texture> earth_night_;
   std::optional<Texture> earth_clouds_;
   std::optional<Texture> saturn_rings_;
