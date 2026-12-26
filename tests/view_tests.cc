@@ -37,6 +37,24 @@ void TestCameraFliesToANewBody() {
               "flight ends framing the new body");
 }
 
+void TestCameraChangesCourseWithoutJumping() {
+  const std::array<glm::dvec3, 3> bodies = {
+      glm::dvec3(0.0), glm::dvec3(1.0e12, 0.0, 0.0),
+      glm::dvec3(0.0, 0.0, 1.0e12)};
+  OrbitCamera camera(0, 1.0e6, 1.0e7);
+  camera.Update(bodies, 0.0);
+  camera.FocusOn(1, 1.0e6);
+  camera.Update(bodies, 1.0);
+  const glm::dvec3 midway = camera.Position();
+  camera.FocusOn(2, 1.0e6);
+  camera.Update(bodies, 0.0);
+  RequireNear(glm::distance(camera.Position(), midway), 0.0, 1.0,
+              "the new flight starts where the camera was");
+  camera.Update(bodies, 10.0);
+  RequireNear(glm::distance(camera.Position(), bodies[2]), 5.0e6, 1.0,
+              "flight ends framing the last body chosen");
+}
+
 void TestCameraNeverEntersItsBody() {
   OrbitCamera camera(0, 1.0e6, 1.0e7);
   camera.Zoom(1000.0);
@@ -144,6 +162,8 @@ int main() {
   int failures = 0;
   failures += RunTest("camera follows its body", TestCameraFollowsItsBody);
   failures += RunTest("camera flies to a new body", TestCameraFliesToANewBody);
+  failures += RunTest("camera changes course without jumping",
+                      TestCameraChangesCourseWithoutJumping);
   failures += RunTest("camera never enters its body",
                       TestCameraNeverEntersItsBody);
   failures += RunTest("projects to pixels", TestProjectsToPixels);
