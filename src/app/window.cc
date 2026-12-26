@@ -25,7 +25,9 @@ GLFWwindow* InitializeGlfw() {
   glfwSwapInterval(1);
 
   glewExperimental = GL_TRUE;
-  if (glewInit() != GLEW_OK) {
+  // On Wayland GLEW loads OpenGL but then complains that there is no GLX.
+  const GLenum glew_status = glewInit();
+  if (glew_status != GLEW_OK && glew_status != GLEW_ERROR_NO_GLX_DISPLAY) {
     std::cerr << "Failed to initialize GLEW." << std::endl;
     glfwTerminate();
     return nullptr;
