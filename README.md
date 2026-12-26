@@ -12,7 +12,7 @@ true scale, with real orbits, axial tilts, rotation and sky.
 
 | The planets out to Jupiter | Earth, with city lights on the night side | Pluto, with a generated surface |
 |---|---|---|
-| ![Orbits of the inner planets around the Sun](docs/images/system.jpg) | ![Earth half in shadow](docs/images/earth.jpg) | ![Pluto covered in craters](docs/images/pluto.jpg) |
+| ![Orbits of the planets around the Sun, seen from above](docs/images/system.jpg) | ![Earth half in shadow](docs/images/earth.jpg) | ![Pluto covered in craters](docs/images/pluto.jpg) |
 
 ## Building
 
