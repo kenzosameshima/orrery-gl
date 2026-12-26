@@ -1,5 +1,6 @@
 #include "simulation/sim_clock.h"
 
+#include <algorithm>
 #include <chrono>
 
 namespace {
@@ -10,14 +11,20 @@ constexpr double kUnixSecondsAtJ2000Noon = 946728000.0;
 // than 2 ms, which is irrelevant here.
 constexpr double kDynamicalMinusUtcSeconds = 69.184;
 
+// The most real time that one step covers at any rate but real time.
+constexpr double kMaximumStepSeconds = 0.1;
+
 }  // namespace
 
 SimClock::SimClock(double unix_seconds) : unix_seconds_(unix_seconds) {}
 
 void SimClock::Advance(double real_seconds) {
-  if (!paused_) {
-    unix_seconds_ += real_seconds * rate_;
+  if (paused_) {
+    return;
   }
+  unix_seconds_ += rate_ == 1.0
+                       ? real_seconds
+                       : std::min(real_seconds, kMaximumStepSeconds) * rate_;
 }
 
 void SimClock::SetUnixSeconds(double unix_seconds) {
