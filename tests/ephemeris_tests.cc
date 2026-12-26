@@ -70,7 +70,7 @@ struct ReferencePosition {
 // REF_PLANE=ECLIPTIC, geometric, TDB, at the Julian dates listed. Planets are
 // system barycenters (COMMAND 1..8) and Pluto is 9, with CENTER=500@10. Moons
 // use CENTER=500@ the planet itself (399, 499, ... 999). The angle tolerances
-// are the worst errors that the README states.
+// are the worst errors that the README states, or less.
 const std::vector<ReferencePosition> kHorizonsPositions = {
     {"Mercury", 2415385.5, -3.214052e+07, -6.126699e+07, -2.038591e+06, 0.12, 1.0},
     {"Mercury", 2460310.5, -4.108412e+07, 2.997376e+07, 6.217890e+06, 0.12, 1.0},
