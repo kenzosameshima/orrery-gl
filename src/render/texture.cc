@@ -1,6 +1,7 @@
 #include "render/texture.h"
 
 #include <algorithm>
+#include <bit>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -9,6 +10,24 @@
 #include <vector>
 
 #include "stb_image.h"
+
+namespace {
+
+// Applies to the texture bound to GL_TEXTURE_2D.
+void SetSamplingParameters() {
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  if (GLEW_EXT_texture_filter_anisotropic) {
+    // Keeps surfaces sharp near the limb.
+    GLfloat max_anisotropy = 1.0f;
+    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_anisotropy);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(max_anisotropy, 8.0f));
+  }
+}
+
+}  // namespace
 
 std::optional<Texture> Texture::Load(const std::filesystem::path& path, TextureEncoding encoding) {
   // Read through a stream because stb cannot open non-ASCII paths on Windows.
@@ -51,19 +70,30 @@ std::optional<Texture> Texture::Load(const std::filesystem::path& path, TextureE
   const GLint internal_format = encoding == TextureEncoding::kSrgb ? GL_SRGB8_ALPHA8 : GL_RGBA8;
   glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.get());
   glGenerateMipmap(GL_TEXTURE_2D);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  if (GLEW_EXT_texture_filter_anisotropic) {
-    // Keeps surfaces sharp near the limb.
-    GLfloat max_anisotropy = 1.0f;
-    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_anisotropy);
-    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(max_anisotropy, 8.0f));
-  }
+  SetSamplingParameters();
 
   glPixelStorei(GL_UNPACK_ALIGNMENT, previous_alignment);
   glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_texture));
+  return texture;
+}
+
+std::optional<Texture> Texture::CreateRenderTarget(int width, int height) {
+  GLint previous_texture = 0;
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous_texture);
+  Texture texture;
+  glBindTexture(GL_TEXTURE_2D, texture.id_);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_HALF_FLOAT, nullptr);
+  SetSamplingParameters();
+  // Allocates the smaller levels now, so that a lack of memory shows up here.
+  glGenerateMipmap(GL_TEXTURE_2D);
+  const int last_level = std::bit_width(static_cast<unsigned>(std::max(width, height))) - 1;
+  GLint last_width = 0;
+  glGetTexLevelParameteriv(GL_TEXTURE_2D, last_level, GL_TEXTURE_WIDTH, &last_width);
+  glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_texture));
+  if (last_width == 0) {
+    std::cerr << "No video memory for a " << width << 'x' << height << " surface map" << std::endl;
+    return std::nullopt;
+  }
   return texture;
 }
 
@@ -92,4 +122,8 @@ Texture::~Texture() {
 void Texture::Bind(GLuint unit) const {
   glActiveTexture(GL_TEXTURE0 + unit);
   glBindTexture(GL_TEXTURE_2D, id_);
+}
+
+GLuint Texture::Id() const {
+  return id_;
 }
