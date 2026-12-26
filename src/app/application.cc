@@ -25,7 +25,7 @@
 namespace {
 
 constexpr double kInitialDistanceAu = 6.0;
-// A stall (such as dragging the window) should not make time jump.
+// A stall (such as dragging the window) should not make a flight jump.
 constexpr double kMaximumFrameSeconds = 0.1;
 
 bool SaveScreenshot(GLFWwindow* window, const std::string& path) {
@@ -96,13 +96,11 @@ int RunLoop(GLFWwindow* window,
         break;
       }
       glfwWaitEventsTimeout(0.1);  // Minimized.
-      last_frame = glfwGetTime();
       continue;
     }
     const double now = glfwGetTime();
     const double elapsed =
-        benchmark ? Benchmark::kFrameSeconds
-                  : std::min(now - last_frame, kMaximumFrameSeconds);
+        benchmark ? Benchmark::kFrameSeconds : now - last_frame;
     last_frame = now;
     if (benchmark) {
       benchmark->BeginFrame(camera);
@@ -112,7 +110,7 @@ int RunLoop(GLFWwindow* window,
     ui.BeginFrame(camera, clock);
     const double time = clock.SecondsSinceJ2000();
     const std::vector<glm::dvec3> positions = ephemeris::Positions(time);
-    camera.Update(positions, elapsed);
+    camera.Update(positions, std::min(elapsed, kMaximumFrameSeconds));
     const Scene scene =
         BuildScene(positions, time, camera, glm::vec2(width, height),
                    ui.Display());

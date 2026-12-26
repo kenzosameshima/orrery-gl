@@ -18,11 +18,20 @@ void TestRunsForwardBackwardAndPauses() {
   clock.Advance(2.0);
   RequireNear(clock.UnixSeconds(), 1767225602.0, 1e-6, "real time");
   clock.SetRate(-86400.0);
-  clock.Advance(1.0);
-  RequireNear(clock.UnixSeconds(), 1767139202.0, 1e-6, "reverse");
+  clock.Advance(0.05);
+  RequireNear(clock.UnixSeconds(), 1767221282.0, 1e-6, "reverse");
   clock.SetPaused(true);
   clock.Advance(1.0);
-  RequireNear(clock.UnixSeconds(), 1767139202.0, 1e-6, "paused");
+  RequireNear(clock.UnixSeconds(), 1767221282.0, 1e-6, "paused");
+}
+
+void TestOnlyRealTimeCatchesUpAfterAStall() {
+  SimClock clock(kStartOf2026Unix);
+  clock.Advance(3600.0);
+  RequireNear(clock.UnixSeconds(), 1767229200.0, 1e-6, "real time");
+  clock.SetRate(86400.0);
+  clock.Advance(3600.0);
+  RequireNear(clock.UnixSeconds(), 1767237840.0, 1e-6, "a day per second");
 }
 
 void TestReturnsToNow() {
@@ -42,6 +51,8 @@ int main() {
   failures += RunTest("converts to dynamical time", TestConvertsToDynamicalTime);
   failures += RunTest("runs forward, backward and pauses",
                       TestRunsForwardBackwardAndPauses);
+  failures += RunTest("only real time catches up after a stall",
+                      TestOnlyRealTimeCatchesUpAfterAStall);
   failures += RunTest("returns to now", TestReturnsToNow);
   return failures == 0 ? 0 : 1;
 }
