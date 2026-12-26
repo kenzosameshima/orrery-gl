@@ -4,11 +4,13 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <vector>
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
+#include "app/benchmark.h"
 #include "app/executable_path.h"
 #include "app/scene.h"
 #include "app/user_interface.h"
@@ -70,6 +72,17 @@ int RunLoop(GLFWwindow* window,
   UserInterface ui(window, assets / "fonts" / "Roboto-Medium.ttf");
   OrbitCamera camera = MakeCamera(options, first_body);
   SimClock clock(options.unix_seconds.value_or(CurrentUnixSeconds()));
+  std::optional<Benchmark> benchmark;
+  if (options.bench_frames > 0) {
+    std::optional<int> arrival_body;
+    if (!options.focus.empty()) {
+      arrival_body = first_body;
+    }
+    benchmark.emplace(options.bench_frames, arrival_body, camera);
+    if (arrival_body) {
+      camera = MakeCamera({}, 0);
+    }
+  }
 
   int frames_drawn = 0;
   double last_frame = glfwGetTime();
@@ -84,8 +97,13 @@ int RunLoop(GLFWwindow* window,
       continue;
     }
     const double now = glfwGetTime();
-    const double elapsed = std::min(now - last_frame, kMaximumFrameSeconds);
+    const double elapsed =
+        benchmark ? Benchmark::kFrameSeconds
+                  : std::min(now - last_frame, kMaximumFrameSeconds);
     last_frame = now;
+    if (benchmark) {
+      benchmark->BeginFrame(camera);
+    }
 
     clock.Advance(elapsed);
     ui.BeginFrame(camera, clock);
@@ -106,13 +124,22 @@ int RunLoop(GLFWwindow* window,
     ui.Draw(scene, positions, camera, clock);
 
     // The first frames may predate the window reaching its final size.
-    if (!options.screenshot_path.empty() && ++frames_drawn == 5) {
+    const bool done =
+        benchmark ? benchmark->EndFrame()
+                  : !options.screenshot_path.empty() && ++frames_drawn == 5;
+    if (done) {
       const GLenum error = glGetError();
       if (error != GL_NO_ERROR) {
         std::cerr << "OpenGL error " << error << std::endl;
         return 1;
       }
-      return SaveScreenshot(window, options.screenshot_path) ? 0 : 1;
+      if (benchmark) {
+        benchmark->Print(width, height);
+      }
+      return options.screenshot_path.empty() ||
+                     SaveScreenshot(window, options.screenshot_path)
+                 ? 0
+                 : 1;
     }
     glfwSwapBuffers(window);
   }
