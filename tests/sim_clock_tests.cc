@@ -25,6 +25,16 @@ void TestRunsForwardBackwardAndPauses() {
   RequireNear(clock.UnixSeconds(), 1767139202.0, 1e-6, "paused");
 }
 
+void TestReturnsToNow() {
+  SimClock clock(kStartOf2026Unix);
+  clock.SetRate(-86400.0);
+  clock.SetPaused(true);
+  clock.ReturnToNow();
+  RequireNear(clock.UnixSeconds(), CurrentUnixSeconds(), 5.0, "instant");
+  RequireNear(clock.Rate(), 1.0, 0.0, "rate");
+  Require(!clock.Paused(), "the clock runs again");
+}
+
 }  // namespace
 
 int main() {
@@ -32,5 +42,6 @@ int main() {
   failures += RunTest("converts to dynamical time", TestConvertsToDynamicalTime);
   failures += RunTest("runs forward, backward and pauses",
                       TestRunsForwardBackwardAndPauses);
+  failures += RunTest("returns to now", TestReturnsToNow);
   return failures == 0 ? 0 : 1;
 }

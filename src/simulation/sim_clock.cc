@@ -28,6 +28,12 @@ double SimClock::UnixSeconds() const {
   return unix_seconds_;
 }
 
+void SimClock::ReturnToNow() {
+  SetUnixSeconds(CurrentUnixSeconds());
+  SetRate(1.0);
+  SetPaused(false);
+}
+
 double SimClock::SecondsSinceJ2000() const {
   return unix_seconds_ - kUnixSecondsAtJ2000Noon + kDynamicalMinusUtcSeconds;
 }

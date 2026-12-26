@@ -168,8 +168,7 @@ void UserInterface::BeginFrame(OrbitCamera& camera, SimClock& clock) {
       clock.SetRate(StepRate(clock.Rate(), -1));
     }
     if (ImGui::IsKeyPressed(ImGuiKey_N, false)) {
-      clock.SetUnixSeconds(CurrentUnixSeconds());
-      clock.SetRate(1.0);
+      clock.ReturnToNow();
     }
     if (ImGui::IsKeyPressed(ImGuiKey_O, false)) {
       display_.orbits = !display_.orbits;
@@ -410,9 +409,7 @@ void UserInterface::DrawTimeBar(SimClock& clock) {
   ImGui::SetItemTooltip("Faster (.)");
   ImGui::SameLine();
   if (ImGui::Button("Now")) {
-    clock.SetUnixSeconds(CurrentUnixSeconds());
-    clock.SetRate(1.0);
-    clock.SetPaused(false);
+    clock.ReturnToNow();
   }
   ImGui::SetItemTooltip("Back to the current instant (N)");
   ImGui::SameLine();

@@ -12,6 +12,9 @@ class SimClock {
   void SetUnixSeconds(double unix_seconds);
   [[nodiscard]] double UnixSeconds() const;
 
+  // Follows the present again: current instant, real time, not paused.
+  void ReturnToNow();
+
   // Dynamical time (TDB) in seconds past J2000, the argument of every
   // ephemeris function.
   [[nodiscard]] double SecondsSinceJ2000() const;
