@@ -86,7 +86,8 @@ std::optional<Texture> Texture::CreateRenderTarget(int width, int height) {
   SetSamplingParameters();
   // Allocates the smaller levels now, so that a lack of memory shows up here.
   glGenerateMipmap(GL_TEXTURE_2D);
-  const int last_level = std::bit_width(static_cast<unsigned>(std::max(width, height))) - 1;
+  // The cast is for GCC 11, where bit_width does not return an int yet.
+  const int last_level = static_cast<int>(std::bit_width(static_cast<unsigned>(std::max(width, height)))) - 1;
   GLint last_width = 0;
   glGetTexLevelParameteriv(GL_TEXTURE_2D, last_level, GL_TEXTURE_WIDTH, &last_width);
   glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_texture));
