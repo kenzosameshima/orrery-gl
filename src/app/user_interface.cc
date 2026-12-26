@@ -238,20 +238,10 @@ void UserInterface::DrawLabels(const Scene& scene, int focused_body) const {
     return index == focused_body ? -1 : static_cast<int>(BodyAt(index).kind);
   });
 
-  constexpr float kMinimumMoonSeparationPixels = 24.0f;
-  constexpr float kMarkerPixels = 3.0f;
   ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
   std::vector<LabelRequest> requests;
   for (const int index : order) {
     const CatalogBody& body = BodyAt(index);
-    if (body.kind == BodyKind::kMoon && index != focused_body) {
-      const glm::vec2 offset =
-          scene.screen_bodies[static_cast<size_t>(index)].center -
-          scene.screen_bodies[static_cast<size_t>(body.parent_index)].center;
-      if (glm::length(offset) < kMinimumMoonSeparationPixels) {
-        continue;
-      }
-    }
     const ScreenBody& on_screen =
         scene.screen_bodies[static_cast<size_t>(index)];
     if (on_screen.visible && on_screen.radius_pixels < kMarkerPixels) {

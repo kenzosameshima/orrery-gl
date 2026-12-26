@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "check.h"
+#include "simulation/catalog.h"
 #include "view/format.h"
 #include "view/orbit_camera.h"
 #include "view/screen_layout.h"
@@ -104,6 +105,28 @@ void TestPickPrefersTheNearestDisc() {
   Require(!PickBody(bodies, glm::vec2(0.0f, 300.0f)), "empty space");
 }
 
+void TestMoonsTooCloseToTheirPlanetAreHidden() {
+  const auto earth = static_cast<size_t>(FindCatalogBody("Earth"));
+  const auto moon = static_cast<size_t>(FindCatalogBody("Moon"));
+  const auto mars = static_cast<size_t>(FindCatalogBody("Mars"));
+  std::vector<ScreenBody> bodies(Catalog().size());
+  bodies[earth] = {glm::vec2(100.0f), 0.1f, 20.0, true};
+  bodies[moon] = {glm::vec2(101.0f, 100.0f), 0.1f, 10.0, true};
+  bodies[mars] = {glm::vec2(110.0f, 100.0f), 0.1f, 20.0, true};
+  const auto visible = [&](size_t index, int focused_body) {
+    std::vector<ScreenBody> copy = bodies;
+    HideCrowdedMoons(copy, focused_body);
+    return copy[index].visible;
+  };
+  Require(!visible(moon, 0), "a dot on top of its planet is hidden");
+  Require(visible(moon, static_cast<int>(moon)), "unless it is focused");
+  Require(visible(earth, 0) && visible(mars, 0), "planets are never hidden");
+  bodies[moon].center.x = 130.0f;
+  Require(visible(moon, 0), "a moon clear of its planet stays");
+  bodies[moon] = {glm::vec2(101.0f, 100.0f), 8.0f, 10.0, true};
+  Require(visible(moon, 0), "a moon drawn as a disc stays");
+}
+
 void TestLabelsDoNotOverlap() {
   const std::vector<ScreenBody> bodies = {
       {glm::vec2(100.0f), 1.0f, 1.0, true},
@@ -171,6 +194,8 @@ int main() {
                       TestBodyBehindAnotherIsHidden);
   failures += RunTest("pick prefers the nearest disc",
                       TestPickPrefersTheNearestDisc);
+  failures += RunTest("moons too close to their planet are hidden",
+                      TestMoonsTooCloseToTheirPlanetAreHidden);
   failures += RunTest("labels do not overlap", TestLabelsDoNotOverlap);
   failures += RunTest("labels avoid obstacles", TestLabelsAvoidObstacles);
   failures += RunTest("dates round trip", TestDatesRoundTrip);
