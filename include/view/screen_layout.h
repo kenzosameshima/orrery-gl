@@ -54,11 +54,13 @@ struct ScreenBox {
   glm::vec2 high;
 };
 
-// Places labels beside their bodies in the order given, dropping those that
-// would overlap one already placed or an obstacle, such as a panel.
+// Places labels beside their bodies in the order given, keeping them whole
+// inside the viewport and dropping those that would overlap one already placed
+// or an obstacle, such as a panel.
 [[nodiscard]] std::vector<Label> PlaceLabels(
     std::span<const LabelRequest> requests,
     std::span<const ScreenBody> bodies,
+    glm::vec2 viewport_pixels,
     std::span<const ScreenBox> obstacles);
 
 #endif  // ORRERY_GL_INCLUDE_VIEW_SCREEN_LAYOUT_H_

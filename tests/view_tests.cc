@@ -134,7 +134,8 @@ void TestLabelsDoNotOverlap() {
       {glm::vec2(100.0f, 200.0f), 1.0f, 1.0, true}};
   const glm::vec2 size(40.0f, 12.0f);
   const std::vector<LabelRequest> requests = {{1, size}, {0, size}, {2, size}};
-  const std::vector<Label> labels = PlaceLabels(requests, bodies, {});
+  const std::vector<Label> labels =
+      PlaceLabels(requests, bodies, glm::vec2(800.0f, 600.0f), {});
   Require(labels.size() == 2, "the crowded label is dropped");
   Require(labels[0].body_index == 1 && labels[1].body_index == 2,
           "earlier requests win");
@@ -150,9 +151,30 @@ void TestLabelsAvoidObstacles() {
   // Covers the end of the first label but not its body.
   const std::vector<ScreenBox> panels = {
       {glm::vec2(130.0f, 0.0f), glm::vec2(300.0f, 300.0f)}};
-  const std::vector<Label> labels = PlaceLabels(requests, bodies, panels);
+  const std::vector<Label> labels =
+      PlaceLabels(requests, bodies, glm::vec2(800.0f, 600.0f), panels);
   Require(labels.size() == 1 && labels[0].body_index == 1,
           "only the label clear of the panel is placed");
+}
+
+void TestLabelsStayInsideTheViewport() {
+  const glm::vec2 viewport(800.0f, 600.0f);
+  const glm::vec2 size(40.0f, 12.0f);
+  const std::vector<ScreenBody> bodies = {
+      {glm::vec2(790.0f, 300.0f), 2.0f, 1.0, true},
+      {glm::vec2(400.0f, 2.0f), 2.0f, 1.0, true},
+      {glm::vec2(2.0f, 599.0f), 2.0f, 1.0, true}};
+  const std::vector<LabelRequest> requests = {{0, size}, {1, size}, {2, size}};
+  const std::vector<Label> labels =
+      PlaceLabels(requests, bodies, viewport, {});
+  Require(labels.size() == 3, "every label is placed");
+  for (const Label& label : labels) {
+    Require(glm::all(glm::greaterThanEqual(label.top_left, glm::vec2(0.0f))) &&
+                glm::all(glm::lessThanEqual(label.top_left + size, viewport)),
+            "the label is whole");
+  }
+  Require(labels[0].top_left.x + size.x < 788.0f,
+          "a label at the right edge moves to the left of its body");
 }
 
 void TestDatesRoundTrip() {
@@ -198,6 +220,8 @@ int main() {
                       TestMoonsTooCloseToTheirPlanetAreHidden);
   failures += RunTest("labels do not overlap", TestLabelsDoNotOverlap);
   failures += RunTest("labels avoid obstacles", TestLabelsAvoidObstacles);
+  failures += RunTest("labels stay inside the viewport",
+                      TestLabelsStayInsideTheViewport);
   failures += RunTest("dates round trip", TestDatesRoundTrip);
   failures += RunTest("quantities are readable", TestQuantitiesAreReadable);
   return failures == 0 ? 0 : 1;

@@ -8,6 +8,7 @@
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
+#include "app/executable_path.h"
 #include "app/scene.h"
 #include "app/user_interface.h"
 #include "app/window.h"
@@ -132,8 +133,7 @@ int RunApplication(const Options& options) {
     return 1;
   }
   const int result =
-      RunLoop(window, options.executable_directory / "assets", options,
-              first_body);
+      RunLoop(window, ExecutableDirectory() / "assets", options, first_body);
   glfwTerminate();
   return result;
 }
