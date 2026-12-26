@@ -24,13 +24,16 @@ OrbitCamera::OrbitCamera(int body_index,
       previous_body_index_(body_index),
       body_radius_m_(body_radius_m),
       distance_m_(distance_m),
-      previous_distance_m_(distance_m) {
+      previous_distance_m_(distance_m),
+      current_distance_m_(distance_m) {
   SetDistance(distance_m);
+  current_distance_m_ = distance_m_;
 }
 
 void OrbitCamera::FocusOn(int body_index, double body_radius_m) {
   previous_body_index_ = body_index_;
-  previous_distance_m_ = distance_m_;
+  previous_distance_m_ = current_distance_m_;
+  previous_offset_m_ = current_offset_m_;
   body_index_ = body_index;
   body_radius_m_ = body_radius_m;
   transition_progress_ = 0.0;
@@ -68,6 +71,8 @@ void OrbitCamera::Update(std::span<const glm::dvec3> body_positions_m,
   transition_progress_ = std::min(
       1.0, transition_progress_ + real_seconds / kTransitionSeconds);
   if (transition_progress_ >= 1.0) {
+    current_offset_m_ = glm::dvec3(0.0);
+    current_distance_m_ = distance_m_;
     position_m_ = target - Front() * distance_m_;
     return;
   }
@@ -75,18 +80,20 @@ void OrbitCamera::Update(std::span<const glm::dvec3> body_positions_m,
   // Pull back until both bodies fit, travel, then close in. Interpolating the
   // distance logarithmically keeps the zoom speed steady across scales.
   const glm::dvec3 origin =
-      body_positions_m[static_cast<size_t>(previous_body_index_)];
+      body_positions_m[static_cast<size_t>(previous_body_index_)] +
+      previous_offset_m_;
   const double eased =
       glm::smoothstep(0.0, 1.0, transition_progress_);
   const double farthest = std::max(previous_distance_m_, distance_m_);
   const double pull_back =
       std::log(std::max(1.0, glm::distance(origin, target) / farthest)) *
       std::sin(glm::pi<double>() * eased);
-  const double distance =
+  current_distance_m_ =
       std::exp(glm::mix(std::log(previous_distance_m_),
                         std::log(distance_m_), eased) +
                pull_back);
-  position_m_ = glm::mix(origin, target, eased) - Front() * distance;
+  current_offset_m_ = (origin - target) * (1.0 - eased);
+  position_m_ = target + current_offset_m_ - Front() * current_distance_m_;
 }
 
 const glm::dvec3& OrbitCamera::Position() const {

@@ -28,6 +28,13 @@ struct Sphere {
     const glm::mat4& projection,
     glm::vec2 viewport_pixels);
 
+// Bodies smaller than this are drawn as a dot of this radius.
+inline constexpr float kMarkerPixels = 3.0f;
+
+// Marks as not visible the moons whose dot would sit on top of their planet,
+// except the focused one. `bodies` is indexed like the catalog.
+void HideCrowdedMoons(std::span<ScreenBody> bodies, int focused_body);
+
 // The visible body under the cursor, with some slack so dots are clickable.
 [[nodiscard]] std::optional<int> PickBody(std::span<const ScreenBody> bodies,
                                           glm::vec2 cursor);

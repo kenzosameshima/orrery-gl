@@ -107,5 +107,6 @@ Scene BuildScene(const std::vector<glm::dvec3>& positions_m,
 
   scene.screen_bodies = ProjectBodies(spheres, scene.view.view,
                                       scene.view.projection, viewport_pixels);
+  HideCrowdedMoons(scene.screen_bodies, camera.FocusedBody());
   return scene;
 }

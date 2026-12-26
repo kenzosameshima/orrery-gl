@@ -20,6 +20,7 @@ struct Options {
 };
 
 // Prints usage to stderr and returns nullopt when the arguments are invalid.
+// With --help, prints it to stdout and exits the program.
 [[nodiscard]] std::optional<Options> ParseOptions(int argc, char** argv);
 
 #endif  // ORRERY_GL_INCLUDE_APP_OPTIONS_H_

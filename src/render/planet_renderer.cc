@@ -24,6 +24,8 @@ constexpr float kRingInnerRadius = 69290.0f / kSaturnEquatorialRadiusKm;
 constexpr float kRingOuterRadius = 141030.0f / kSaturnEquatorialRadiusKm;
 
 constexpr GLint kSurfaceUnit = 0;
+// A body has either a surface map or a detail map.
+constexpr GLint kDetailUnit = kSurfaceUnit;
 constexpr GLint kNightUnit = 1;
 constexpr GLint kCloudUnit = 2;
 constexpr GLint kRingUnit = 3;
@@ -31,6 +33,18 @@ constexpr GLint kRingUnit = 3;
 // Below this angular size (radius over distance) a body covers a few pixels,
 // so a coarse mesh is enough and its atmosphere is invisible.
 constexpr float kDetailedAngularRadius = 0.01f;
+
+// Evaluating the procedural surface for every pixel is too slow once a body
+// fills the view, so it is rendered to a map as the body gets near. The finest
+// noise spans about 6 texels at this size.
+constexpr int kDetailMapHeight = 2048;
+constexpr float kDetailMapAngularRadius = 0.05f;
+// Lower, so that a body near the threshold does not come and go.
+constexpr float kDetailMapReleaseAngularRadius = 0.025f;
+// Rows rendered per frame, per unit of angular radius. Spreading the work
+// avoids a stall, but the closer the body, the more each frame without the map
+// costs.
+constexpr float kDetailRowsPerAngularRadius = 640.0f;
 
 struct AtmosphereStyle {
   std::string_view name;
@@ -97,6 +111,16 @@ void SetVec3(const Program& program, const char* name, const glm::vec3& value) {
   glUniform3fv(program.Uniform(name), 1, glm::value_ptr(value));
 }
 
+void SetProceduralUniforms(const Program& program, const PlanetDrawItem& item) {
+  const ProceduralStyle* found_style = FindStyle(kProceduralStyles, item.name);
+  const ProceduralStyle& style = found_style != nullptr ? *found_style : kDefaultStyle;
+  glUniform1ui(program.Uniform("seed"), SeedFromName(item.name));
+  glUniform1f(program.Uniform("crater_strength"), style.crater_strength);
+  glUniform1f(program.Uniform("relief"), item.emissive ? 0.0f : style.relief);
+  glUniform1f(program.Uniform("contrast"), style.contrast);
+  glUniform1f(program.Uniform("band_strength"), style.band_strength);
+}
+
 void SetBodyUniforms(const Program& program, const PlanetDrawItem& item, const glm::vec3& sun_position) {
   SetVec3(program, "body_position", item.position);
   SetVec3(program, "radii", item.radii);
@@ -122,32 +146,18 @@ void main() {
 }
 )glsl";
 
-// "Unit" positions below are body-fixed and divided by the radii, which turns
-// the ellipsoid into a unit sphere and keeps straight lines straight.
-constexpr char kSurfaceFragmentSource[] = R"glsl(
-in vec3 unitPosition;
-in float viewDepth;
-out vec4 FragColor;
-uniform vec3 radii;
-uniform vec3 sun_in_body;
-uniform vec3 camera_in_body;
-uniform vec3 base_color;
-uniform bool emissive;
-uniform bool has_surface_map;
-uniform bool has_night_map;
-uniform bool has_cloud_map;
-uniform bool has_rings;
-uniform bool is_earth;
-uniform sampler2D surface_map;
-uniform sampler2D night_map;
-uniform sampler2D cloud_map;
-uniform sampler2D ring_map;
-uniform vec2 ring_limits;
+// Shared by the surface shader and the one that renders detail maps.
+constexpr char kProceduralSource[] = R"glsl(
 uniform uint seed;
 uniform float crater_strength;
 uniform float relief;
 uniform float contrast;
 uniform float band_strength;
+
+vec3 East(vec3 position) {
+  // The offset only matters at the poles, where any direction will do.
+  return normalize(vec3(-position.y, position.x + 1e-7, 0.0));
+}
 
 float ValueNoise(vec3 position, uint salt) {
   ivec3 cell = ivec3(floor(position));
@@ -216,13 +226,14 @@ float Height(vec3 position, float pixel) {
   return height;
 }
 
-// Linear color; `normal` is tilted by the generated relief.
-vec3 ProceduralSurface(vec3 position, inout vec3 normal) {
-  float pixel = length(fwidth(position));
+// What makes the surface look irregular: the broad noise that tints it, its
+// brightness, and how far the relief tilts the normal to the east and north.
+// Features smaller than `pixel` are left out.
+vec4 ProceduralDetail(vec3 position, float pixel) {
   float broad = Fractal(position, 1.4, 4, pixel, 31u);
   float fine = Fractal(position + 0.3 * broad, 6.0, 5, pixel, 47u);
   float shade = 1.0 + contrast * (1.3 * broad + 0.8 * fine);
-  vec3 tint = vec3(1.0) + 0.35 * contrast * broad * vec3(1.0, 0.1, -0.8);
+  vec2 tilt = vec2(0.0);
 
   if (band_strength > 0.0) {
     float latitude = position.z + 0.02 * Fractal(position * vec3(1.0, 1.0, 3.0), 3.0, 4, pixel, 61u);
@@ -233,17 +244,62 @@ vec3 ProceduralSurface(vec3 position, inout vec3 normal) {
 
   if (relief > 0.0) {
     float step_size = max(pixel, 5e-4);
-    vec3 tangent = normalize(abs(position.z) < 0.9 ? cross(vec3(0.0, 0.0, 1.0), position)
-                                                   : cross(vec3(1.0, 0.0, 0.0), position));
-    vec3 bitangent = cross(position, tangent);
+    vec3 east = East(position);
+    vec3 north = cross(position, east);
     float center = Height(position, pixel);
-    float slope_x = (Height(position + step_size * tangent, pixel) - center) / step_size;
-    float slope_y = (Height(position + step_size * bitangent, pixel) - center) / step_size;
-    normal = normalize(normal - slope_x * tangent - slope_y * bitangent);
+    tilt = vec2(center - Height(position + step_size * east, pixel),
+                center - Height(position + step_size * north, pixel)) / step_size;
     shade *= clamp(1.0 + 4.0 * center, 0.6, 1.3);
   }
-  return SrgbToLinear(base_color) * max(tint * shade, 0.0);
+  return vec4(broad, shade, tilt);
 }
+)glsl";
+
+constexpr char kDetailVertexSource[] = R"glsl(#version 330 core
+void main() {
+  // One triangle that covers the viewport.
+  gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+}
+)glsl";
+
+// Inverse of the mapping in SampleEquirectangular.
+constexpr char kDetailFragmentSource[] = R"glsl(
+out vec4 Detail;
+uniform vec2 map_size;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / map_size;
+  float longitude = 6.28318530718 * (uv.x - 0.5);
+  float latitude = 3.14159265359 * (0.5 - uv.y);
+  vec3 position = vec3(cos(latitude) * vec2(cos(longitude), sin(longitude)), sin(latitude));
+  // The map resolves every feature; mipmaps take care of distant views.
+  Detail = ProceduralDetail(position, 0.0);
+}
+)glsl";
+
+// "Unit" positions below are body-fixed and divided by the radii, which turns
+// the ellipsoid into a unit sphere and keeps straight lines straight.
+constexpr char kSurfaceFragmentSource[] = R"glsl(
+in vec3 unitPosition;
+in float viewDepth;
+out vec4 FragColor;
+uniform vec3 radii;
+uniform vec3 sun_in_body;
+uniform vec3 camera_in_body;
+uniform vec3 base_color;
+uniform bool emissive;
+uniform bool has_surface_map;
+uniform bool has_detail_map;
+uniform bool has_night_map;
+uniform bool has_cloud_map;
+uniform bool has_rings;
+uniform bool is_earth;
+uniform sampler2D surface_map;
+uniform sampler2D detail_map;
+uniform sampler2D night_map;
+uniform sampler2D cloud_map;
+uniform sampler2D ring_map;
+uniform vec2 ring_limits;
 
 float RingShadow(vec3 position, vec3 to_sun_unit) {
   float t = -position.z / to_sun_unit.z;
@@ -266,8 +322,17 @@ void main() {
   vec3 to_camera = normalize(camera_in_body - radii * position);
   vec3 to_sun = normalize(sun_in_body - radii * position);
 
-  vec3 albedo = has_surface_map ? SampleEquirectangular(surface_map, position).rgb
-                                : ProceduralSurface(position, normal);
+  vec3 albedo;
+  if (has_surface_map) {
+    albedo = SampleEquirectangular(surface_map, position).rgb;
+  } else {
+    vec4 detail = has_detail_map ? SampleEquirectangular(detail_map, position)
+                                 : ProceduralDetail(position, length(fwidth(position)));
+    vec3 tint = vec3(1.0) + 0.35 * contrast * detail.x * vec3(1.0, 0.1, -0.8);
+    albedo = SrgbToLinear(base_color) * max(tint * detail.y, 0.0);
+    vec3 east = East(position);
+    normal = normalize(normal + detail.z * east + detail.w * cross(position, east));
+  }
 
   if (emissive) {
     float facing = max(dot(smooth_normal, to_camera), 0.0);
@@ -434,7 +499,7 @@ void main() {
 }
 )glsl";
 
-std::string FragmentSource(const char* body) {
+std::string FragmentSource(const std::string& body) {
   return std::string(kGlslFragmentCommon) + body;
 }
 
@@ -455,7 +520,10 @@ PlanetRenderer::SphereMesh PlanetRenderer::CreateSphereMesh(int stacks, int sect
 }
 
 PlanetRenderer::PlanetRenderer(const std::filesystem::path& texture_dir)
-    : surface_program_(kSphereVertexSource, FragmentSource(kSurfaceFragmentSource).c_str()),
+    : surface_program_(kSphereVertexSource,
+                       FragmentSource(std::string(kProceduralSource) + kSurfaceFragmentSource).c_str()),
+      detail_program_(kDetailVertexSource,
+                      FragmentSource(std::string(kProceduralSource) + kDetailFragmentSource).c_str()),
       ring_program_(kRingVertexSource, FragmentSource(kRingFragmentSource).c_str()),
       atmosphere_program_(kSphereVertexSource, FragmentSource(kAtmosphereFragmentSource).c_str()),
       halo_program_(kHaloVertexSource, FragmentSource(kHaloFragmentSource).c_str()),
@@ -477,6 +545,9 @@ PlanetRenderer::PlanetRenderer(const std::filesystem::path& texture_dir)
   for (const auto& file : kSurfaceFiles) {
     surfaces_.push_back({file.body_name, Texture::Load(texture_dir / file.file_name, TextureEncoding::kSrgb)});
   }
+  GLint max_size = 0;
+  glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size);
+  detail_height_ = std::min(kDetailMapHeight, max_size / 2);
 }
 
 const Texture* PlanetRenderer::FindSurface(std::string_view name) const {
@@ -488,16 +559,84 @@ const Texture* PlanetRenderer::FindSurface(std::string_view name) const {
   return nullptr;
 }
 
+const Texture* PlanetRenderer::FindDetail(std::string_view name) const {
+  for (const DetailMap& map : details_) {
+    if (map.body_name == name) {
+      return map.rows_done == detail_height_ ? &*map.texture : nullptr;
+    }
+  }
+  return nullptr;
+}
+
+void PlanetRenderer::UpdateDetailMaps(std::span<const PlanetDrawItem> items) {
+  for (const PlanetDrawItem& item : items) {
+    if (FindSurface(item.name) != nullptr) {
+      continue;
+    }
+    const float angular_radius = AngularRadius(item);
+    auto map = std::find_if(details_.begin(), details_.end(),
+                            [&item](const DetailMap& candidate) { return candidate.body_name == item.name; });
+    if (map == details_.end()) {
+      if (angular_radius < kDetailMapAngularRadius) {
+        continue;
+      }
+      details_.push_back({item.name, Texture::CreateRenderTarget(2 * detail_height_, detail_height_)});
+      map = std::prev(details_.end());
+    } else if (angular_radius < kDetailMapReleaseAngularRadius) {
+      details_.erase(map);
+      continue;
+    }
+    if (map->texture && map->rows_done < detail_height_) {
+      RenderDetailRows(item, *map);
+    }
+  }
+}
+
+void PlanetRenderer::RenderDetailRows(const PlanetDrawItem& item, DetailMap& map) const {
+  GLint previous_framebuffer = 0;
+  GLint previous_viewport[4] = {};
+  glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &previous_framebuffer);
+  glGetIntegerv(GL_VIEWPORT, previous_viewport);
+
+  const int rows = std::min(static_cast<int>(std::ceil(kDetailRowsPerAngularRadius * AngularRadius(item))),
+                            detail_height_ - map.rows_done);
+  GLuint framebuffer = 0;
+  glGenFramebuffers(1, &framebuffer);
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
+  glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, map.texture->Id(), 0);
+  glViewport(0, map.rows_done, 2 * detail_height_, rows);
+  detail_program_.Use();
+  SetProceduralUniforms(detail_program_, item);
+  glUniform2f(detail_program_.Uniform("map_size"), static_cast<float>(2 * detail_height_),
+              static_cast<float>(detail_height_));
+  empty_vao_.Bind();
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_CULL_FACE);
+  glDisable(GL_BLEND);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(previous_framebuffer));
+  glDeleteFramebuffers(1, &framebuffer);
+  glViewport(previous_viewport[0], previous_viewport[1], previous_viewport[2], previous_viewport[3]);
+
+  map.rows_done += rows;
+  if (map.rows_done == detail_height_) {
+    map.texture->Bind(static_cast<GLuint>(kDetailUnit));
+    glGenerateMipmap(GL_TEXTURE_2D);
+  }
+}
+
 void PlanetRenderer::Draw(const FrameView& frame, std::span<const PlanetDrawItem> items) {
-  if (items.empty() || !surface_program_.IsValid() || !ring_program_.IsValid() || !atmosphere_program_.IsValid() ||
-      !halo_program_.IsValid()) {
+  if (items.empty() || !surface_program_.IsValid() || !detail_program_.IsValid() || !ring_program_.IsValid() ||
+      !atmosphere_program_.IsValid() || !halo_program_.IsValid()) {
     return;
   }
   const GlStateGuard state_guard;
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  UpdateDetailMaps(items);
   glEnable(GL_DEPTH_TEST);
   glDepthFunc(GL_LESS);
   glDepthMask(GL_TRUE);
-  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   glEnable(GL_CULL_FACE);
   glCullFace(GL_BACK);
   glFrontFace(GL_CCW);
@@ -563,6 +702,7 @@ void PlanetRenderer::DrawSurface(const PlanetDrawItem& item, const glm::vec3& su
     const Texture* texture;
   } maps[] = {
       {"surface_map", "has_surface_map", kSurfaceUnit, surface},
+      {"detail_map", "has_detail_map", kDetailUnit, surface == nullptr ? FindDetail(item.name) : nullptr},
       {"night_map", "has_night_map", kNightUnit, night},
       {"cloud_map", "has_cloud_map", kCloudUnit, clouds},
       {"ring_map", "has_rings", kRingUnit, rings},
@@ -576,13 +716,7 @@ void PlanetRenderer::DrawSurface(const PlanetDrawItem& item, const glm::vec3& su
   }
   glUniform2f(program.Uniform("ring_limits"), kRingInnerRadius, kRingOuterRadius);
 
-  const ProceduralStyle* found_style = FindStyle(kProceduralStyles, item.name);
-  const ProceduralStyle& style = found_style != nullptr ? *found_style : kDefaultStyle;
-  glUniform1ui(program.Uniform("seed"), SeedFromName(item.name));
-  glUniform1f(program.Uniform("crater_strength"), style.crater_strength);
-  glUniform1f(program.Uniform("relief"), item.emissive ? 0.0f : style.relief);
-  glUniform1f(program.Uniform("contrast"), style.contrast);
-  glUniform1f(program.Uniform("band_strength"), style.band_strength);
+  SetProceduralUniforms(program, item);
 
   DrawSphere(item);
 }

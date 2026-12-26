@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
+#include "simulation/catalog.h"
+
 namespace {
 
 constexpr float kPickSlackPixels = 10.0f;
+constexpr float kMinimumMoonSeparationPixels = 24.0f;
 constexpr float kLabelGapPixels = 6.0f;
 
 bool IsHidden(std::span<const Sphere> spheres, size_t index) {
@@ -57,6 +60,23 @@ std::vector<ScreenBody> ProjectBodies(std::span<const Sphere> spheres,
     body.visible = on_screen && !IsHidden(spheres, i);
   }
   return bodies;
+}
+
+void HideCrowdedMoons(std::span<ScreenBody> bodies, int focused_body) {
+  const std::vector<CatalogBody>& catalog = Catalog();
+  for (size_t i = 0; i < bodies.size(); ++i) {
+    if (catalog[i].kind != BodyKind::kMoon ||
+        static_cast<int>(i) == focused_body ||
+        bodies[i].radius_pixels >= kMarkerPixels) {
+      continue;
+    }
+    const ScreenBody& planet =
+        bodies[static_cast<size_t>(catalog[i].parent_index)];
+    if (glm::distance(bodies[i].center, planet.center) <
+        kMinimumMoonSeparationPixels) {
+      bodies[i].visible = false;
+    }
+  }
 }
 
 std::optional<int> PickBody(std::span<const ScreenBody> bodies,

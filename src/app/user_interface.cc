@@ -168,8 +168,7 @@ void UserInterface::BeginFrame(OrbitCamera& camera, SimClock& clock) {
       clock.SetRate(StepRate(clock.Rate(), -1));
     }
     if (ImGui::IsKeyPressed(ImGuiKey_N, false)) {
-      clock.SetUnixSeconds(CurrentUnixSeconds());
-      clock.SetRate(1.0);
+      clock.ReturnToNow();
     }
     if (ImGui::IsKeyPressed(ImGuiKey_O, false)) {
       display_.orbits = !display_.orbits;
@@ -239,20 +238,10 @@ void UserInterface::DrawLabels(const Scene& scene, int focused_body) const {
     return index == focused_body ? -1 : static_cast<int>(BodyAt(index).kind);
   });
 
-  constexpr float kMinimumMoonSeparationPixels = 24.0f;
-  constexpr float kMarkerPixels = 3.0f;
   ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
   std::vector<LabelRequest> requests;
   for (const int index : order) {
     const CatalogBody& body = BodyAt(index);
-    if (body.kind == BodyKind::kMoon && index != focused_body) {
-      const glm::vec2 offset =
-          scene.screen_bodies[static_cast<size_t>(index)].center -
-          scene.screen_bodies[static_cast<size_t>(body.parent_index)].center;
-      if (glm::length(offset) < kMinimumMoonSeparationPixels) {
-        continue;
-      }
-    }
     const ScreenBody& on_screen =
         scene.screen_bodies[static_cast<size_t>(index)];
     if (on_screen.visible && on_screen.radius_pixels < kMarkerPixels) {
@@ -341,7 +330,7 @@ void UserInterface::DrawBodyList(OrbitCamera& camera) {
   ImGui::EndChild();
   EndPanel();
 
-  if (submitted && first_match) {
+  if (submitted && !query.empty() && first_match) {
     chosen = first_match;
     search_.fill('\0');
   }
@@ -423,9 +412,7 @@ void UserInterface::DrawTimeBar(SimClock& clock) {
   ImGui::SetItemTooltip("Faster (.)");
   ImGui::SameLine();
   if (ImGui::Button("Now")) {
-    clock.SetUnixSeconds(CurrentUnixSeconds());
-    clock.SetRate(1.0);
-    clock.SetPaused(false);
+    clock.ReturnToNow();
   }
   ImGui::SetItemTooltip("Back to the current instant (N)");
   ImGui::SameLine();
