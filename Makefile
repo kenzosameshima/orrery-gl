@@ -9,7 +9,7 @@ all: build
 
 build:
 	cmake -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=$(CONFIG)
-	cmake --build $(BUILD_DIR) --parallel
+	cmake --build $(BUILD_DIR) --config $(CONFIG) --parallel
 
 debug:
 	$(MAKE) build CONFIG=Debug
@@ -18,13 +18,13 @@ release:
 	$(MAKE) build CONFIG=Release
 
 run: build
-	./$(BUILD_DIR)/bin/orrery-gl
+	cmake --build $(BUILD_DIR) --config $(CONFIG) --target run
 
 test: build
-	ctest --test-dir $(BUILD_DIR) --output-on-failure
+	ctest --test-dir $(BUILD_DIR) -C $(CONFIG) --output-on-failure
 
 install: build
-	cmake --install $(BUILD_DIR)
+	cmake --install $(BUILD_DIR) --config $(CONFIG)
 
 clean:
 	cmake -E rm -rf $(BUILD_DIR)

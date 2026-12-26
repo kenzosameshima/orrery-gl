@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.25)
 
 project(orrery_gl
   LANGUAGES C CXX
@@ -166,6 +166,9 @@ add_custom_command(
 )
 add_custom_target(orrery_assets DEPENDS "${ASSET_STAMP}")
 add_dependencies(orrery_gl orrery_assets)
+
+# Finds the executable wherever the generator puts it.
+add_custom_target(run COMMAND orrery_gl USES_TERMINAL VERBATIM)
 
 # ============================================================================
 # Tests
