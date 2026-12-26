@@ -41,8 +41,9 @@ constexpr float kDetailedAngularRadius = 0.01f;
 // noise spans about 6 texels at this size.
 constexpr int kDetailMapHeight = 2048;
 constexpr float kDetailMapAngularRadius = 0.05f;
-// Below this a body may lose its map. Lower, so that a body near the threshold
-// does not come and go.
+// Below this a body may lose its map to any other that needs one, and above it
+// only to the focused body. Lower, so that a body near the threshold does not
+// come and go.
 constexpr float kDetailMapReleaseAngularRadius = 0.025f;
 // Allocated once, because it can take 100 ms. One is for the focused body and
 // one for a neighbor, such as Charon next to Pluto, or the previous body.
@@ -51,7 +52,8 @@ constexpr int kDetailMaps = 2;
 // avoids a stall, but the closer the body, the more each frame without the map
 // costs.
 constexpr float kDetailRowsPerAngularRadius = 640.0f;
-// Enough to finish during the flight to a body, which is still small then.
+// Enough to finish during the flight to a body, which is still small then, as
+// long as it runs at 32 fps or more.
 constexpr int kDetailMinimumRows = 32;
 
 struct AtmosphereStyle {
