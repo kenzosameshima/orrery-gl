@@ -8,6 +8,12 @@ It shows where every body really is at any date: the Sun, the 8 planets, 6 dwarf
 planets (Ceres, Pluto, Haumea, Makemake, Eris and Gonggong) and 25 moons, all at
 true scale, with real orbits, axial tilts, rotation and sky.
 
+![Saturn and its rings, with the orbits of its moons](docs/images/saturn.jpg)
+
+| The planets out to Jupiter | Earth, with city lights on the night side | Pluto, with a generated surface |
+|---|---|---|
+| ![Orbits of the planets around the Sun, seen from above](docs/images/system.jpg) | ![Earth half in shadow](docs/images/earth.jpg) | ![Pluto covered in craters](docs/images/pluto.jpg) |
+
 ## Building
 
 Requires CMake 3.24+, a C++20 compiler and a GPU with OpenGL 3.3. GLFW, GLEW and
