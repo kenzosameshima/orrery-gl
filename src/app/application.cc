@@ -92,6 +92,9 @@ int RunLoop(GLFWwindow* window,
     int height = 0;
     glfwGetFramebufferSize(window, &width, &height);
     if (width == 0 || height == 0) {
+      if (benchmark) {
+        break;
+      }
       glfwWaitEventsTimeout(0.1);  // Minimized.
       last_frame = glfwGetTime();
       continue;
@@ -142,6 +145,11 @@ int RunLoop(GLFWwindow* window,
                  : 1;
     }
     glfwSwapBuffers(window);
+  }
+  if (benchmark) {
+    std::cerr << "The window was closed or minimized before the end."
+              << std::endl;
+    return 1;
   }
   return 0;
 }

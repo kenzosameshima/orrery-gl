@@ -48,7 +48,7 @@ Run `orrery-gl --help` for the startup options: initial body, camera, instant,
 saving a screenshot and measuring performance. For example, `orrery-gl --bench
 300 --focus Pluto` flies to Pluto without VSync and prints the median, 95th
 percentile and maximum CPU and GPU time per frame, for the flight and for the
-view after it.
+view after it. Add `--unix` with a fixed instant to compare two builds.
 
 ## Accuracy
 

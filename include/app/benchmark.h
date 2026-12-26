@@ -8,8 +8,8 @@
 
 #include "view/orbit_camera.h"
 
-// Times the flight to a body and then a still view, always with the same
-// frames, so that two builds can be compared.
+// Times the flight to a body and then a still view. Runs that start at the same
+// instant (--unix) draw the same frames, so that two builds can be compared.
 class Benchmark {
  public:
   // Simulated and camera time per frame, however long the frame takes.
