@@ -14,6 +14,10 @@ true scale, with real orbits, axial tilts, rotation and sky.
 |---|---|---|
 | ![Orbits of the planets around the Sun, seen from above](docs/images/system.jpg) | ![Earth half in shadow](docs/images/earth.jpg) | ![Pluto covered in craters](docs/images/pluto.jpg) |
 
+Packages for Windows and Linux (x64) are in the
+[latest release](https://github.com/kenzosameshima/orrery-gl/releases/latest):
+unpack one and run `bin/orrery-gl`.
+
 ## Building
 
 Requires CMake 3.25+, a C++20 compiler and a GPU with OpenGL 3.3. GLFW, GLEW and
