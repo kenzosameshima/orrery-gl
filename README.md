@@ -10,7 +10,7 @@ true scale, with real orbits, axial tilts, rotation and sky.
 
 ## Building
 
-Requires CMake 3.24+, a C++20 compiler and a GPU with OpenGL 3.3. GLFW, GLEW and
+Requires CMake 3.25+, a C++20 compiler and a GPU with OpenGL 3.3. GLFW, GLEW and
 GLM are used from the system when installed and downloaded otherwise; Dear ImGui
 is always downloaded.
 
