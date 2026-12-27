@@ -31,10 +31,11 @@ void SetSamplingParameters() {
 
 std::optional<Texture> Texture::Load(const std::filesystem::path& path, TextureEncoding encoding) {
   // Read through a stream because stb cannot open non-ASCII paths on Windows.
+  // Messages leave the folder out, as printing such a path can throw there.
   std::ifstream file(path, std::ios::binary);
   const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (bytes.empty()) {
-    std::cerr << "Texture not found, using procedural look: " << path << std::endl;
+    std::cerr << "Texture not found, using procedural look: " << path.filename() << std::endl;
     return std::nullopt;
   }
 
@@ -47,14 +48,14 @@ std::optional<Texture> Texture::Load(const std::filesystem::path& path, TextureE
                             &height, &channels, STBI_rgb_alpha),
       &stbi_image_free);
   if (pixels == nullptr) {
-    std::cerr << "Texture is unreadable (" << stbi_failure_reason() << "), using procedural look: " << path
+    std::cerr << "Texture is unreadable (" << stbi_failure_reason() << "), using procedural look: " << path.filename()
               << std::endl;
     return std::nullopt;
   }
   GLint max_size = 0;
   glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size);
   if (std::max(width, height) > max_size) {
-    std::cerr << "Texture exceeds the driver limit of " << max_size << ", using procedural look: " << path
+    std::cerr << "Texture exceeds the driver limit of " << max_size << ", using procedural look: " << path.filename()
               << std::endl;
     return std::nullopt;
   }

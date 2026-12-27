@@ -108,11 +108,12 @@ UserInterface::UserInterface(GLFWwindow* window,
   float scale = 1.0f;
   glfwGetWindowContentScale(window, &scale, nullptr);
   if (std::filesystem::exists(font_path)) {
-    io.Fonts->AddFontFromFileTTF(font_path.string().c_str(),
-                                 std::floor(16.0f * scale));
+    // Dear ImGui takes UTF-8 paths on every platform.
+    const std::u8string utf8_path = font_path.u8string();
+    const char* path = reinterpret_cast<const char*>(utf8_path.c_str());
+    io.Fonts->AddFontFromFileTTF(path, std::floor(16.0f * scale));
     // Loaded at its own size, as enlarging the text font blurs it.
-    title_font_ = io.Fonts->AddFontFromFileTTF(font_path.string().c_str(),
-                                               std::floor(22.0f * scale));
+    title_font_ = io.Fonts->AddFontFromFileTTF(path, std::floor(22.0f * scale));
   }
   ImGui::StyleColorsDark();
   ImGuiStyle& style = ImGui::GetStyle();
