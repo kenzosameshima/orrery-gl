@@ -92,7 +92,13 @@ void OrbitCamera::Update(std::span<const glm::dvec3> body_positions_m,
       std::exp(glm::mix(std::log(previous_distance_m_),
                         std::log(distance_m_), eased) +
                pull_back);
-  current_offset_m_ = (origin - target) * (1.0 - eased);
+  // The offset shrinks logarithmically too. Linearly it would stay far larger
+  // than the distance, keeping the target off screen until the last frame.
+  current_offset_m_ =
+      (origin - target) * (1.0 - eased) *
+      std::pow(distance_m_ / std::max(distance_m_,
+                                      glm::distance(origin, target)),
+               eased);
   position_m_ = target + current_offset_m_ - Front() * current_distance_m_;
 }
 

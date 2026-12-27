@@ -1,4 +1,6 @@
 #include <array>
+#include <span>
+#include <string>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -54,6 +56,47 @@ void TestCameraChangesCourseWithoutJumping() {
   camera.Update(bodies, 10.0);
   RequireNear(glm::distance(camera.Position(), bodies[2]), 5.0e6, 1.0,
               "flight ends framing the last body chosen");
+}
+
+// Runs a flight at 60 fps and requires its target to be on screen for the last
+// half second.
+void RequireTargetInViewOnArrival(OrbitCamera& camera,
+                                  std::span<const glm::dvec3> positions_m,
+                                  double radius_m,
+                                  const std::string& flight) {
+  const auto target = static_cast<size_t>(camera.FocusedBody());
+  const glm::vec2 viewport(1280.0f, 720.0f);
+  const glm::mat4 projection = glm::perspective(
+      glm::radians(45.0f), viewport.x / viewport.y, 0.1f, 100.0f);
+  for (int frame = 1; frame <= 120; ++frame) {
+    camera.Update(positions_m, 1.0 / 60.0);
+    const std::array<Sphere, 1> sphere = {
+        {{positions_m[target] - camera.Position(), radius_m}}};
+    const ScreenBody body =
+        ProjectBodies(sphere, camera.View(), projection, viewport)[0];
+    Require(frame < 90 || body.visible,
+            flight + ": target off screen at frame " + std::to_string(frame));
+  }
+}
+
+void TestFlightTargetIsInViewBeforeArrival() {
+  // Sun, Pluto, Io and Europa, spread across the screen.
+  const std::array<glm::dvec3, 4> bodies = {
+      glm::dvec3(0.0), glm::dvec3(5.9e12, 0.0, 0.0),
+      glm::dvec3(-7.8e11, 0.0, 0.0), glm::dvec3(-7.8e11 + 1.09e9, 0.0, 0.0)};
+  OrbitCamera from_sun(0, 6.957e8, 3.5e9);
+  from_sun.FocusOn(1, 1.1883e6);
+  RequireTargetInViewOnArrival(from_sun, bodies, 1.1883e6, "Sun to Pluto");
+
+  OrbitCamera from_io(2, 1.8216e6, 9.1e6);
+  from_io.FocusOn(3, 1.5608e6);
+  RequireTargetInViewOnArrival(from_io, bodies, 1.5608e6, "Io to Europa");
+
+  OrbitCamera interrupted(0, 6.957e8, 3.5e9);
+  interrupted.FocusOn(1, 1.1883e6);
+  interrupted.Update(bodies, 0.5);
+  interrupted.FocusOn(3, 1.5608e6);
+  RequireTargetInViewOnArrival(interrupted, bodies, 1.5608e6, "interrupted");
 }
 
 void TestCameraNeverEntersItsBody() {
@@ -209,6 +252,8 @@ int main() {
   failures += RunTest("camera flies to a new body", TestCameraFliesToANewBody);
   failures += RunTest("camera changes course without jumping",
                       TestCameraChangesCourseWithoutJumping);
+  failures += RunTest("flight target is in view before arrival",
+                      TestFlightTargetIsInViewBeforeArrival);
   failures += RunTest("camera never enters its body",
                       TestCameraNeverEntersItsBody);
   failures += RunTest("projects to pixels", TestProjectsToPixels);
