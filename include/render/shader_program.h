@@ -45,6 +45,4 @@ class Program {
   GLuint id_ = 0;
 };
 
-[[nodiscard]] Program CreateDefaultProgram();
-
 #endif  // ORRERY_GL_INCLUDE_RENDER_SHADER_PROGRAM_H_
