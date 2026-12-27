@@ -91,6 +91,7 @@ std::optional<Texture> Texture::CreateRenderTarget(int width, int height) {
   glGetTexLevelParameteriv(GL_TEXTURE_2D, last_level, GL_TEXTURE_WIDTH, &last_width);
   glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_texture));
   if (last_width == 0) {
+    glGetError();  // Handled here, so not an error of the frame.
     std::cerr << "No video memory for a " << width << 'x' << height << " surface map" << std::endl;
     return std::nullopt;
   }
