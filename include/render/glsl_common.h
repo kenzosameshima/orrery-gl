@@ -2,9 +2,6 @@
 #define ORRERY_GL_INCLUDE_RENDER_GLSL_COMMON_H_
 
 // Version line and helpers shared by fragment shaders; prepend to the source.
-//
-// LogDepth must match the default program in shader_program.cc, or passes
-// would sort wrongly against each other.
 inline constexpr char kGlslFragmentCommon[] = R"glsl(#version 330 core
 uniform float far_plane;
 

@@ -349,6 +349,13 @@ void TestGenerateUnitSphereMeshVerticesLieOnUnitSphere() {
   }
 }
 
+void TestPositionIsRelativeToCamera() {
+  const glm::vec3 position = RenderTransform().PositionRelativeToCamera(
+      glm::dvec3(0.0),
+      glm::dvec3(0.0, -physics_config::kMetersPerAstronomicalUnit, 0.0));
+  RequireNearRelative(position.y, 5000.0, 1e-6, "height above the camera");
+}
+
 void TestApparentRadiusIsTrueScaleUpCloseAndNeverVanishes() {
   const RenderTransform transform;
   // Mars seen from Phobos distance is drawn at its real size, well inside
@@ -394,6 +401,8 @@ int main() {
             TestGenerateUnitSphereMeshInvalidInputReturnsEmpty);
     RunTest("unit sphere mesh vertices lie on unit sphere",
             TestGenerateUnitSphereMeshVerticesLieOnUnitSphere);
+    RunTest("position is relative to the camera",
+            TestPositionIsRelativeToCamera);
     RunTest("apparent radius is true scale up close",
             TestApparentRadiusIsTrueScaleUpCloseAndNeverVanishes);
   } catch (const std::exception& error) {
