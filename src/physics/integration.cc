@@ -9,10 +9,14 @@ double PhysicsEngine::AdvanceFixedStep(std::vector<Body>& bodies,
   InitializeAccelerations(bodies);
 
   accumulated_time_seconds_ += delta_time * time_scale_;
-  const int available_steps = static_cast<int>(
-      accumulated_time_seconds_ / physics_config::kFixedPhysicsStepSeconds);
-  const int steps = std::min(available_steps,
-                             physics_config::kMaxFixedPhysicsStepsPerFrame);
+  // Time past the limit is dropped. Kept, it would grow with every slow frame.
+  constexpr double kLongestFrameSeconds =
+      physics_config::kMaxFixedPhysicsStepsPerFrame *
+      physics_config::kFixedPhysicsStepSeconds;
+  accumulated_time_seconds_ =
+      std::min(accumulated_time_seconds_, kLongestFrameSeconds);
+  const int steps = static_cast<int>(accumulated_time_seconds_ /
+                                     physics_config::kFixedPhysicsStepSeconds);
   if (steps <= 0) {
     return 0.0;
   }
