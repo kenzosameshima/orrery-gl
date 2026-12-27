@@ -627,8 +627,7 @@ void PlanetRenderer::RenderDetailRows(const PlanetDrawItem& item, DetailMap& map
 }
 
 void PlanetRenderer::Draw(const FrameView& frame, std::span<const PlanetDrawItem> items) {
-  if (items.empty() || !surface_program_.IsValid() || !detail_program_.IsValid() || !ring_program_.IsValid() ||
-      !atmosphere_program_.IsValid() || !halo_program_.IsValid()) {
+  if (items.empty()) {
     return;
   }
   const GlStateGuard state_guard;

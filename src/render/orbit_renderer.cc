@@ -110,7 +110,7 @@ void OrbitRenderer::Draw(const FrameView& frame, std::span<const OrbitDrawItem> 
       points_.push_back(item.points.front());
     }
   }
-  if (points_.empty() || !program_.IsValid()) {
+  if (points_.empty()) {
     return;
   }
 

@@ -1,6 +1,7 @@
 #include "render/shader_program.h"
 
 #include <iostream>
+#include <stdexcept>
 #include <utility>
 
 namespace {
@@ -113,7 +114,7 @@ Program::Program(const char* vertex_source, const char* fragment_source) {
   Shader vertex_shader(GL_VERTEX_SHADER, vertex_source);
   Shader fragment_shader(GL_FRAGMENT_SHADER, fragment_source);
   if (!vertex_shader.IsValid() || !fragment_shader.IsValid()) {
-    return;
+    throw std::runtime_error("Cannot draw without a working shader.");
   }
 
   id_ = glCreateProgram();
@@ -128,7 +129,7 @@ Program::Program(const char* vertex_source, const char* fragment_source) {
     glGetProgramInfoLog(id_, sizeof(info_log), nullptr, info_log);
     std::cerr << "Shader program linking failed: " << info_log << std::endl;
     glDeleteProgram(id_);
-    id_ = 0;
+    throw std::runtime_error("Cannot draw without a working shader.");
   }
 }
 
@@ -158,10 +159,6 @@ void Program::Use() const {
 
 GLint Program::Uniform(const char* name) const {
   return glGetUniformLocation(id_, name);
-}
-
-bool Program::IsValid() const {
-  return id_ != 0;
 }
 
 Program CreateDefaultProgram() {

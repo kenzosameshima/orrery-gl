@@ -63,9 +63,6 @@ StarRenderer::StarRenderer(const std::filesystem::path& texture_dir)
       sky_(Texture::Load(texture_dir / "8k_stars_milky_way.jpg", TextureEncoding::kSrgb)) {}
 
 void StarRenderer::Draw(const FrameView& frame) {
-  if (!program_.IsValid()) {
-    return;
-  }
   const GlStateGuard state_guard;
   glDisable(GL_DEPTH_TEST);
   glDisable(GL_BLEND);
