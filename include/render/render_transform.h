@@ -17,11 +17,6 @@ struct RenderTransform {
                      render_units_per_meter);
   }
 
-  [[nodiscard]] glm::dvec3 RenderToPhysicsOffset(
-      const glm::vec3& render_offset) const {
-    return glm::dvec3(render_offset) / render_units_per_meter;
-  }
-
   // True-scale radius in render units, enlarged only as far as needed to keep
   // a distant body visible as a dot.
   [[nodiscard]] float ApparentRadius(double radius_m, double distance_m) const {

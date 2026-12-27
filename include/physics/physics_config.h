@@ -5,7 +5,6 @@ namespace physics_config {
 
 // Fundamental physical constants.
 inline constexpr double kGravitationalConstant = 6.674184e-11;
-inline constexpr double kSpeedOfLightMps = 299792458.0;
 inline constexpr double kGravityScale = 1.0;
 inline constexpr double kEffectiveGravitationalConstant =
     kGravitationalConstant * kGravityScale;

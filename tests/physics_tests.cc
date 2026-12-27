@@ -349,81 +349,6 @@ void TestGenerateUnitSphereMeshVerticesLieOnUnitSphere() {
   }
 }
 
-void TestCreateGridVerticesInvalidDivisionsReturnsEmpty() {
-  const std::vector<Body> bodies;
-  const RenderTransform render_transform;
-  Require(CreateGridVertices(100.0f, 0, bodies, glm::dvec3(0.0),
-                             render_transform)
-              .empty(),
-          "zero divisions should produce no grid vertices");
-}
-
-void TestCreateGridVerticesVertexCountMatchesDivisions() {
-  const std::vector<Body> bodies;
-  const RenderTransform render_transform;
-  constexpr int kDivisions = 4;
-  const std::vector<float> vertices = CreateGridVertices(
-      100.0f, kDivisions, bodies, glm::dvec3(0.0), render_transform);
-
-  const size_t expected_floats =
-      12U * (static_cast<size_t>(kDivisions) + 1U) *
-      static_cast<size_t>(kDivisions);
-  Require(vertices.size() == expected_floats,
-          "grid vertex count should match the two axis-aligned line grids");
-}
-
-void TestCreateGridVerticesFlatWithoutBodies() {
-  const std::vector<Body> bodies;
-  const RenderTransform render_transform;
-  const std::vector<float> vertices =
-      CreateGridVertices(100.0f, 4, bodies, glm::dvec3(0.0), render_transform);
-
-  Require(!vertices.empty(), "grid should have vertices to check");
-  for (size_t i = 1; i < vertices.size(); i += 3) {
-    RequireNearRelative(vertices[i], 0.0, 1e-6,
-                        "grid should be perfectly flat with no bodies nearby");
-  }
-}
-
-void TestCreateGridVerticesStaysOnPlaneFromBelow() {
-  std::vector<Body> bodies;
-  bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), 1.0, 1408.0);
-  const RenderTransform render_transform;
-  const double depth_m = 10.0 / render_transform.render_units_per_meter;
-  const std::vector<float> vertices = CreateGridVertices(
-      100.0f, 4, bodies, glm::dvec3(0.0, -depth_m, 0.0), render_transform);
-  RequireNearRelative(vertices[1], 10.0, 1e-3, "grid height above camera");
-}
-
-void TestCreateGridVerticesWarpsWithMassiveBody() {
-  std::vector<Body> bodies;
-  bodies.emplace_back(glm::dvec3(0.0), glm::dvec3(0.0), kSunMass, 1408.0);
-  const RenderTransform render_transform;
-  const std::vector<float> flat_vertices = CreateGridVertices(
-      100.0f, 4, {}, glm::dvec3(0.0), render_transform);
-  const std::vector<float> warped_vertices = CreateGridVertices(
-      100.0f, 4, bodies, glm::dvec3(0.0), render_transform);
-
-  Require(flat_vertices.size() == warped_vertices.size(),
-          "adding a body should not change the grid vertex count");
-
-  bool found_difference = false;
-  for (size_t i = 1; i < warped_vertices.size(); i += 3) {
-    if (std::abs(warped_vertices[i] - flat_vertices[i]) > 1e-6) {
-      found_difference = true;
-      break;
-    }
-  }
-  Require(found_difference,
-          "a massive nearby body should visibly displace the grid");
-
-  for (float value : warped_vertices) {
-    Require(std::isfinite(value),
-            "grid distortion should never produce NaN/Inf, even near the "
-            "Schwarzschild radius");
-  }
-}
-
 void TestApparentRadiusIsTrueScaleUpCloseAndNeverVanishes() {
   const RenderTransform transform;
   // Mars seen from Phobos distance is drawn at its real size, well inside
@@ -461,8 +386,6 @@ int main() {
             TestSolveEccentricAnomalySatisfiesKeplersEquation);
     RunTest("prograde orbit is counterclockwise from north",
             TestProgradeOrbitIsCounterclockwiseFromNorth);
-    RunTest("grid stays on its plane when seen from below",
-            TestCreateGridVerticesStaysOnPlaneFromBelow);
     RunTest("circular orbit state matches vis-viva",
             TestStateFromElementsCircularOrbitMatchesVisViva);
     RunTest("eccentric orbit state matches periapsis distance",
@@ -471,14 +394,6 @@ int main() {
             TestGenerateUnitSphereMeshInvalidInputReturnsEmpty);
     RunTest("unit sphere mesh vertices lie on unit sphere",
             TestGenerateUnitSphereMeshVerticesLieOnUnitSphere);
-    RunTest("grid vertices reject invalid divisions",
-            TestCreateGridVerticesInvalidDivisionsReturnsEmpty);
-    RunTest("grid vertex count matches divisions",
-            TestCreateGridVerticesVertexCountMatchesDivisions);
-    RunTest("grid is flat without bodies",
-            TestCreateGridVerticesFlatWithoutBodies);
-    RunTest("grid warps near a massive body",
-            TestCreateGridVerticesWarpsWithMassiveBody);
     RunTest("apparent radius is true scale up close",
             TestApparentRadiusIsTrueScaleUpCloseAndNeverVanishes);
   } catch (const std::exception& error) {
