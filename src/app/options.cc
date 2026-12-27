@@ -7,6 +7,8 @@
 
 namespace {
 
+constexpr double kMaximumBenchFrames = 100000.0;
+
 constexpr char kUsage[] =
     "Usage: orrery-gl [options]\n"
     "  --focus NAME        start focused on a body, e.g. Saturn\n"
@@ -16,6 +18,8 @@ constexpr char kUsage[] =
     "  --pitch DEG         camera pitch\n"
     "  --unix SECONDS      start instant in Unix time (default: now)\n"
     "  --screenshot FILE   write a PNG and exit\n"
+    "  --bench N           time N still frames, after a flight to the --focus\n"
+    "                      body if there is one, and exit\n"
     "  --help              show this message\n";
 
 std::optional<double> ParseNumber(const char* text) {
@@ -62,6 +66,9 @@ std::optional<Options> ParseOptions(int argc, char** argv) {
       options.pitch_degrees = static_cast<float>(*number);
     } else if (number && flag == "--unix") {
       options.unix_seconds = number;
+    } else if (number && flag == "--bench" && *number >= 1.0 &&
+               *number <= kMaximumBenchFrames) {
+      options.bench_frames = static_cast<int>(*number);
     } else {
       std::cerr << "Invalid option: " << flag << ' ' << value << '\n'
                 << kUsage;

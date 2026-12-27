@@ -39,3 +39,6 @@ jobs:
           test "${status:-0}" -eq 0
           test -s frame.png
           ! grep -Ei "texture|shader|opengl|error|fail" errors.txt
+      - name: Run the benchmark
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x720x24" build/bin/orrery-gl --bench 5
