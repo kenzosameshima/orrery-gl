@@ -11,6 +11,7 @@ constexpr float kPickSlackPixels = 10.0f;
 constexpr float kMinimumMoonSeparationPixels = 24.0f;
 constexpr float kLabelGapPixels = 6.0f;
 
+// Whether another body covers the whole disc, not just its center.
 bool IsHidden(std::span<const Sphere> spheres, size_t index) {
   const glm::dvec3 target = spheres[index].center_m;
   const double target_distance = glm::length(target);
@@ -23,7 +24,10 @@ bool IsHidden(std::span<const Sphere> spheres, size_t index) {
     if (along <= 0.0 || along >= target_distance) {
       continue;
     }
-    if (glm::length(spheres[i].center_m - direction * along) <
+    // The target's radius, as wide as it looks at that distance.
+    const double radius_m =
+        spheres[index].radius_m * along / target_distance;
+    if (glm::length(spheres[i].center_m - direction * along) + radius_m <
         spheres[i].radius_m) {
       return true;
     }
