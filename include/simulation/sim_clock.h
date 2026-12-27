@@ -6,7 +6,9 @@ class SimClock {
  public:
   explicit SimClock(double unix_seconds);
 
-  // Moves the simulated instant by real_seconds times the current rate.
+  // Moves the simulated instant by real_seconds times the current rate. After a
+  // stall, such as a minimized window, real time catches up, so that it stays
+  // true. Any other rate skips the stall, as it would make the bodies jump.
   void Advance(double real_seconds);
 
   void SetUnixSeconds(double unix_seconds);
